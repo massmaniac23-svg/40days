@@ -1180,11 +1180,16 @@ function adopt(id){let own=null;try{own=localStorage.getItem(OWN)}catch(e){}
   try{localStorage.setItem(OWN,id)}catch(e){}}
 const dayId=k=>'d'+k.replace(/-/g,'');
 const mineCol=()=>DB.collection('data/users/'+UID);
+// SY: 서버에 실제로 저장이 끝난 값. 이 기기 기록이 SY와 다르면 아직 서버에 못 올린 수정이라 서버 값으로 덮지 않는다
+let SY={};
+function syLoad(id){try{SY=JSON.parse(localStorage.getItem(KEY+'.sync.'+id)||'{}')||{}}catch(e){SY={}}}
+function sySave(){if(UID)try{localStorage.setItem(KEY+'.sync.'+UID,JSON.stringify(SY))}catch(e){}}
+const stJ=o=>JSON.stringify({plans:o.plans||[],nick:o.nick||'',ver:o.ver||'adult',posts:o.posts||[],replies:o.replies||[],prof:o.prof||null,ppl:o.ppl||[],nickAt:o.nickAt||0});
 function flush(){
   if(!DB)return;
-  const st=JSON.stringify({plans:S.plans,nick:S.nick||'',ver:S.ver||'adult',posts:S.posts||[],replies:S.replies||[],prof:S.prof||null,ppl:S.ppl||[],nickAt:S.nickAt||0});
-  if(pushed.state!==st){pushed.state=st;mineCol().doc('state').set(JSON.parse(st)).catch(()=>{pushed.state=''})}
-  for(const k of Object.keys(S.log)){const j=JSON.stringify(S.log[k]);if(pushed[k]!==j){pushed[k]=j;mineCol().doc(dayId(k)).set(Object.assign({date:k},S.log[k])).catch(()=>{pushed[k]=''})}}
+  const st=stJ(S);
+  if(pushed.state!==st){pushed.state=st;mineCol().doc('state').set(JSON.parse(st)).then(()=>{SY.state=st;sySave()}).catch(()=>{pushed.state=''})}
+  for(const k of Object.keys(S.log)){const j=JSON.stringify(S.log[k]);if(pushed[k]!==j){pushed[k]=j;mineCol().doc(dayId(k)).set(Object.assign({date:k},S.log[k])).then(()=>{SY[k]=j;sySave()}).catch(()=>{pushed[k]=''})}}
 }
 function pushPosts(){
   if(!DB)return;
@@ -1214,20 +1219,24 @@ function subscribe(){
     adopt(id);
     try{IS_OWNER=!!(await u.isOwner())}catch(e){}
     const snap=await db.collection('data/users/'+id).get();
-    DB=db;UID=id;
+    DB=db;UID=id;syLoad(id);
     if(snap.docs.length){
       for(const d of snap.docs){const v=Object.assign({},d.data());
-        if(d.id==='state'){if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];pushed.state=JSON.stringify({plans:v.plans||[],nick:v.nick||'',ver:v.ver||'adult',posts:v.posts||[],replies:v.replies||[],prof:v.prof||null,ppl:v.ppl||[],nickAt:v.nickAt||0})}
-        else if(v.date){const k=v.date;delete v.date;S.log[k]=v;pushed[k]=JSON.stringify(v)}}
+        if(d.id==='state'){const st=stJ(v),loc=stJ(S),dirty=SY.state!=null&&loc!==SY.state&&loc!==st;
+          if(!dirty){if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];SY.state=st}
+          pushed.state=st}
+        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=S.log[k]?JSON.stringify(S.log[k]):null,dirty=loc!=null&&SY[k]!=null&&loc!==SY[k]&&loc!==j;
+          if(!dirty){S.log[k]=v;SY[k]=j}pushed[k]=j}}
+      sySave();
       try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
       flush();
     }else if(!(snap.metadata&&snap.metadata.fromCache)){flush();pushPosts()}
     subscribe();render();connDone(true);maybeSetup();
     mineCol().onSnapshot(q=>{let ch=false;
       for(const d of q.docs){const v=Object.assign({},d.data());
-        if(d.id==='state'){const st=JSON.stringify({plans:v.plans||[],nick:v.nick||'',ver:v.ver||'adult',posts:v.posts||[],replies:v.replies||[],prof:v.prof||null,ppl:v.ppl||[],nickAt:v.nickAt||0});if(st!==pushed.state){pushed.state=st;if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];ch=true}}
-        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=JSON.stringify(S.log[k]||{});if(j!==pushed[k]&&(loc===(pushed[k]||'{}')||!S.log[k])){S.log[k]=v;pushed[k]=j;ch=true}}}
-      if(ch){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}remoteRender()}
+        if(d.id==='state'){const st=JSON.stringify({plans:v.plans||[],nick:v.nick||'',ver:v.ver||'adult',posts:v.posts||[],replies:v.replies||[],prof:v.prof||null,ppl:v.ppl||[],nickAt:v.nickAt||0});if(st!==pushed.state){pushed.state=st;SY.state=st;if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];ch=true}}
+        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=JSON.stringify(S.log[k]||{});if(j!==pushed[k]&&(loc===(pushed[k]||'{}')||!S.log[k])){S.log[k]=v;pushed[k]=j;SY[k]=j;ch=true}}}
+      if(ch){sySave();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}remoteRender()}
     },()=>{});
   }catch(e){DB=null;connDone(false)}
 })();
