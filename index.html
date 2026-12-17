@@ -1303,10 +1303,13 @@ function subscribe(){
     // 기록을 읽어 온 바로 그때의 지운 횟수를 함께 잡아 둔다. 연결을 기다리는 동안 다른 탭이 지우면 아래에서 알아챈다
     try{TABEP=epNorm(JSON.parse(localStorage.getItem(KEY+'.ep.'+id)||'0'))}catch(e){TABEP={n:0,id:''}}
     try{IS_OWNER=!!(await u.isOwner())}catch(e){}
-    const snap=await db.collection('data/users/'+id).get();
+    let snap=await db.collection('data/users/'+id).get();
     DB=db;UID=id;syLoad(id);
     try{WIPING=!!localStorage.getItem(WKEY())}catch(e){}
     {const L=epGet();if(epNewer(L,TABEP)){resetLocal();TABEP=L}}
+    // 읽어 온 서버 기록이 이미 알고 있는 지우기보다 오래된 것이면 버리고 다시 읽는다. 그래도 오래됐으면 합치지 않는다
+    if(epNewer(TABEP,epOf(snap.docs.find(d=>d.id==='epoch')))){try{snap=await db.collection('data/users/'+id).get()}catch(e){}
+      if(epNewer(TABEP,epOf(snap.docs.find(d=>d.id==='epoch'))))snap={docs:[],metadata:{fromCache:true}}}
     {const E=epOf(snap.docs.find(d=>d.id==='epoch'));
      if(epNewer(E,TABEP)){const had=Object.keys(S.log||{}).length||(S.plans||[]).length;resetLocal();epSet(E);if(had)setTimeout(()=>{note('bkmsg','다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.');toast('다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.')},300)}}
     if(snap.docs.length){
@@ -1325,7 +1328,7 @@ function subscribe(){
     mineCol().onSnapshot(q=>{let ch=false,more=false;
       // 기기에 임시로 남은 값이나 아직 서버가 확정하지 않은 값이 섞인 알림은 무시한다(확정된 알림이 다시 온다)
       if(q.metadata&&(q.metadata.fromCache||q.metadata.hasPendingWrites))return;
-      {const E=epOf(q.docs.find(d=>d.id==='epoch'));if(epNewer(E,TABEP)){if(WIPEBUSY)return;epReset(E)}}
+      {const E=epOf(q.docs.find(d=>d.id==='epoch'));if(epNewer(TABEP,E))return;if(epNewer(E,TABEP)){if(WIPEBUSY)return;epReset(E)}}
       for(const d of q.docs){const v=Object.assign({},d.data());
         // 비교 기준은 서버가 확인해 준 값(SY)만 쓴다. 보내고 아직 확인 안 된 값(pushed)은 기준으로 쓰지 않는다
         if(d.id==='state'){const st=stJ(v);if(st===pushed.state)SY.state=st;else{applyState(merge3(jp(SY.state)||jp(stJ({})),jp(stJ(S)),jp(st)));SY.state=st;if(stJ(S)===st)pushed.state=st;else more=true;ch=true}}
