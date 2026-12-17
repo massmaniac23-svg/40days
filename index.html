@@ -630,7 +630,7 @@ function with_(){
   <h2>함께 나누는 이야기 · ${VER[S.ver||'adult']}</h2>
   <p class="mute">렘넌트와 어른의 나눔 공간은 따로 있어요.</p>
   ${browse?(DB?(FEED.length?FEED.map((x,i)=>`<div class="pcard"><div><b>${esc(x.nick||'이름 없음')}</b> <span class="mute">${dot(x.date)}</span></div><div class="serif" style="font-size:20px;margin-top:4px">${esc(x.w)}</div><p>${esc(x.s)}</p>${x.t?`<p class="desc">${esc(x.t)}</p>`:''}
-    <div class="replies">${REPL.filter(r=>r.to===x.uid+'|'+x.date&&(r.ver||'adult')===VK()).map(r=>`<p>${esc(r.t)} <span class="mute">· ${esc(r.nick||'이름 없음')}</span></p>`).join('')}</div>
+    <div class="replies">${REPL.filter(r=>r.to===x.uid+'|'+x.date&&r.ver===VK()).map(r=>`<p>${esc(r.t)} <span class="mute">· ${esc(r.nick||'이름 없음')}</span></p>`).join('')}</div>
     <div class="row" style="margin-top:8px"><input type="text" placeholder="마음을 담아 한마디" maxlength="200" aria-label="${esc(x.nick||'이름 없음')} 님의 나눔에 남길 한마디"><button class="btn ghost" data-reply="${esc(x.uid+'|'+x.date)}" style="flex:none">남기기</button></div></div>`).join(''):'<p class="mute">아직 올라온 나눔이 없어요.</p>')
   :SAMPLE().map((x,i)=>`<div class="pcard"><div><b>${x.n}</b> <span class="mute">${x.d}</span></div><div class="serif" style="font-size:20px;margin-top:4px">${x.w}</div><p>${x.s}</p>${x.t?`<p class="desc">${x.t}</p>`:''}
     <div class="replies">${x.r.map(r=>`<p>${esc(r[0])} <span class="mute">· ${esc(r[1])}</span></p>`).join('')}</div>
@@ -960,7 +960,7 @@ function nkMsg(inp,m,ok){if(!inp)return;let p=inp.nextElementSibling;if(!p||!p.c
 function toast(m){const n=document.createElement('p');n.className='mtoast';n.textContent=m;document.body.append(n);setTimeout(()=>n.remove(),2600)}
 const BADMSG='바르고 고운 말로 나눠 주세요. 욕설이 들어간 글은 올릴 수 없어요.';
 async function nickTaken(n){if(!DB)return null;const k=nkey(n),seen=new Set();
-  for(const c of ['nicks','posts_adult','posts_remnant','replies']){try{const q=await DB.collection(c).get();for(const d of q.docs){if(d.id===UID)continue;const v=d.data()||{};const x=v.n||v.nick;if(x&&nkey(x)===k)return true}}catch(e){}}return false}
+  for(const c of ['nicks','posts_adult','posts_remnant','replies_adult','replies_remnant']){try{const q=await DB.collection(c).get();for(const d of q.docs){if(d.id===UID)continue;const v=d.data()||{};const x=v.n||v.nick;if(x&&nkey(x)===k)return true}}catch(e){}}return false}
 function claimNick(){if(DB&&!WIPING&&S.nick)DB.doc('nicks/'+UID).set({n:S.nick,at:Date.now()}).catch(()=>{})}
 function setupOpen(step){
   const el=document.getElementById('setup');if(!el)return;if(step==null)step=S.guided?1:0;el.dataset.step=step;
@@ -1222,13 +1222,15 @@ function pushPosts(){
   if(!DB||WIPING)return;
   for(const v of ['adult','remnant'])DB.doc('posts_'+v+'/'+UID).set({nick:S.nick||'',items:myPosts(v)}).catch(()=>{});
 }
-function pushReplies(){if(DB&&!WIPING)DB.doc('replies/'+UID).set({nick:S.nick||'',items:S.replies||[]}).catch(()=>{})}
+// 댓글은 어른용(replies_adult)과 렘넌트용(replies_remnant)에 따로 저장한다. 어느 쪽인지 모르는 예전 댓글은 올리지 않고, 예전 공용 댓글 문서는 지운다
+function pushReplies(){if(!DB||WIPING)return;for(const v of ['adult','remnant'])DB.doc('replies_'+v+'/'+UID).set({nick:S.nick||'',items:(S.replies||[]).filter(r=>r.ver===v)}).catch(()=>{});DB.doc('replies/'+UID).delete().catch(()=>{})}
 // 서버 기록 지우기: 'ok' 다 지워짐 · 'local' 계정 연결 없음 · 'fail' 남은 것이 있음. 지운 뒤 다시 읽어서 확인한다
+const WIPECOLS=['posts_adult','posts_remnant','replies','replies_adult','replies_remnant','nicks'];
 async function wipeServer(){if(!DB)return 'local';clearTimeout(ftimer);
   try{const c=mineCol();for(const d of (await c.get()).docs)await c.doc(d.id).delete().catch(()=>{});
-    for(const p of ['posts_adult','posts_remnant','replies','nicks'])await DB.doc(p+'/'+UID).delete().catch(()=>{});
+    for(const p of WIPECOLS)await DB.doc(p+'/'+UID).delete().catch(()=>{});
     if((await c.get()).docs.length)return 'fail';
-    for(const p of ['posts_adult','posts_remnant','replies','nicks'])if((await DB.collection(p).get()).docs.some(d=>d.id===UID))return 'fail';
+    for(const p of WIPECOLS)if((await DB.collection(p).get()).docs.some(d=>d.id===UID))return 'fail';
     return 'ok'}catch(e){return 'fail'}}
 function remoteRender(){const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){pendAll=true;return}render()}
 let pendAll=false;document.addEventListener('focusout',()=>{if(pendAll){pendAll=false;setTimeout(()=>{const a=document.activeElement;if(!a||(a.tagName!=='INPUT'&&a.tagName!=='TEXTAREA'))render();else pendAll=true},0)}});
@@ -1240,7 +1242,7 @@ function subscribe(){
   unsubF=DB.collection('posts_'+VK()).onSnapshot(q=>{
     FEED=q.docs.filter(d=>d.id!==UID).flatMap(d=>{const v=d.data()||{};return (v.items||[]).map(it=>({...it,nick:v.nick,uid:d.id}))}).sort((a,b)=>(b.at||0)-(a.at||0));paintWith();
   },()=>{});
-  unsubR=DB.collection('replies').onSnapshot(q=>{
+  unsubR=DB.collection('replies_'+VK()).onSnapshot(q=>{
     REPL=q.docs.flatMap(d=>{const v=d.data()||{};return (v.items||[]).map(it=>({...it,nick:v.nick}))}).sort((a,b)=>(a.at||0)-(b.at||0));paintWith();
   },()=>{});
 }
@@ -1264,6 +1266,7 @@ function subscribe(){
       flush();
     }else if(!(snap.metadata&&snap.metadata.fromCache)){flush();pushPosts()}
     subscribe();render();connDone(true);maybeSetup();offerMerge();
+    if(!WIPING)pushReplies();
     if(WIPING)wipeServer().then(r=>{if(r==='ok')wipeLocal('ok');else{set_();note('bkmsg',WIPEFAIL)}});
     mineCol().onSnapshot(q=>{let ch=false,more=false;
       for(const d of q.docs){const v=Object.assign({},d.data());
