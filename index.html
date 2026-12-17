@@ -976,7 +976,7 @@ document.addEventListener('toggle',e=>{if(e.target.closest&&e.target.closest('#v
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{lkey='';placeLight();placePreview()});
 function render(){today_();year_();with_();set_();tourPaint();const w=document.getElementById('wordsheet');if(w&&!w.hidden)wordSheet()}
 // 한 단어 모아보기: 챌린지의 날을 그날 묵상 주제 이름으로 묶는다(1–7 7망대, 8–14 7여정 …). 'n회차'는 하나의 '777 순환'으로
-let wsMode='group',wsPlan=-1,wsKey='',wsOpen='',wsBack=null;const pKey=q=>q.type+'|'+q.start;const fdate=s=>s.replace(/-/g,'.');
+let wsMode='group',wsPlan=-1,wsKey='',wsOpen='',wsBack=null;const pKey=q=>q.type+'|'+q.start+'|'+(q.cut||'');const fdate=s=>s.replace(/-/g,'.');
 function wordGroups(p){const n=len(p),end=endOf(p),out=[];
   for(let i=0;i<n;i++){const date=ymd(add(parse(p.start),i));if(date>end)break;
     const it=(partAt(p,i)||[])[3]||[];let lb=String(it[0]||'');if(/회차$/.test(lb))lb='777 순환';
@@ -998,7 +998,7 @@ function wordSheet(){const el=document.getElementById('wordsheet');if(!el)return
     else body=gs.map(g=>`<div class="wsg"><h3>${g.from===g.to?g.from:g.from+'–'+g.to}일 · ${esc(g.label)}</h3>${g.days.map(d=>cell(d)+(wsOpen===d.date?sent(d):'')).join('')}</div>`).join('');
     const w=gs.flatMap(g=>g.days).filter(d=>d.w).length;body=`<p class="note">한 단어를 적은 날 ${w}일 · 날짜를 누르면 그날 한 문장이 보여요.</p>`+body}
   el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="wsh"><p class="mute">${p?esc(PLANS[p.type].name)+' · '+fdate(p.start)+' 시작':'한 단어'}</p><h2 id="wsh">한 단어 모아보기</h2>
-  ${ps.length>1?`<div class="chips" role="group" aria-label="챌린지">${ps.map((q,i)=>`<button data-wsplan="${i}" aria-pressed="${i===wsPlan}">${esc(PLANS[q.type].name)} ${fdate(q.start)}</button>`).join('')}</div>`:''}
+  ${ps.length>1?`<div class="chips" role="group" aria-label="챌린지">${ps.map((q,i)=>`<button data-wsplan="${i}" aria-pressed="${i===wsPlan}">${esc(PLANS[q.type].name)} ${fdate(q.start)}${q.cut?' · 멈춤':''}</button>`).join('')}</div>`:''}
   ${p?`<div class="chips" role="group" aria-label="보기"><button id="wsgrp" aria-pressed="${wsMode==='group'}">주제별</button><button id="wsall" aria-pressed="${wsMode==='all'}">전체</button></div>`:''}
   ${body}<div class="btnrow"><button class="btn" id="wsclose">닫기</button></div></div>`;
   el.hidden=false;
