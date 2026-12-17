@@ -252,6 +252,7 @@ label.btn{display:inline-flex;align-items:center;cursor:pointer}
 <div class="sheet" id="daypick" hidden></div>
 <div class="sheet" id="course" hidden></div>
 <div class="sheet" id="nicksheet" hidden></div>
+<div class="sheet" id="mergesheet" hidden></div>
 
 <main>
   <section class="view on" id="v-today"></section>
@@ -419,10 +420,18 @@ const PRAYER='말씀 앞에 서서 기도하는 이 시간, 흑암세력이 결�
 const BOUNDS=['237 나라와 5000 종족의 세계복음화, 파송 선교사, 7개 나라 줌 사역과 제자를 위해 기도합니다.','다락방 전도운동과 류광수 목사님을 위해, 복음이 변질되지 않고 계속 전달되도록 기도합니다.','학교협의회, RU·RTS·RLS·RGS, 237서밋스쿨과 국내외 복음 대안학교의 교사·부모·렘넌트를 위해 기도합니다.','그리스도의 핏값으로 세우신 교회와 교역자·중직자·렘넌트, RUTC 성전건축, 묵상·금토일·네 가지 뜰의 세 시대를 위해 기도합니다.','나와 가정·가문의 흑암과 저주와 재앙이 꺾이고, 하나님이 주신 미션을 발견해 지역·교회·나라와 세계를 살리도록 기도합니다.'];
 
 const blank=()=>({plans:[],log:{}});
-let S=blank();
-try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(blank(),JSON.parse(r))}catch(e){}
+// 저장 위치: 계정마다 따로(KEY.u.<계정>). 계정 연결이 안 될 때만 KEY(이 기기 기록)를 쓴다. 화면 설정은 기기 공통(KEY.set)
+// 누구인지 확인되기 전(SKEY=null)에는 기록을 불러오지도, 화면에 그리지도, 저장하지도 않는다
+const SETKEEP=['mode','font','tsz','cloud','lo','lc','lb','ink','snd'];
+let S=blank(),SKEY=null;
+function setLoad(){try{const s=localStorage.getItem(KEY+'.set');if(s)return JSON.parse(s);const o=JSON.parse(localStorage.getItem(KEY)||'{}')||{},r={};for(const k of SETKEEP)if(o[k]!=null)r[k]=o[k];return r}catch(e){return {}}}
+{const st=setLoad();for(const k of SETKEEP)if(st[k]!=null)S[k]=st[k]}
+function useStore(k){let d=null;try{const r=localStorage.getItem(k);if(r)d=JSON.parse(r)}catch(e){}
+  const st={};for(const x of SETKEEP)if(S[x]!=null)st[x]=S[x];
+  for(const x of Object.keys(S))delete S[x];Object.assign(S,blank(),d||{},st);
+  for(const x of Object.keys(pushed))delete pushed[x];SKEY=k}
 let CONN='wait',DB=null,UID=null,FEED=[],REPL=[],unsubF=null,unsubR=null,ftimer=0,pend=false;const pushed={};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(ftimer);ftimer=setTimeout(flush,800)};
+const save=()=>{try{const o={};for(const x of SETKEEP)if(S[x]!=null)o[x]=S[x];localStorage.setItem(KEY+'.set',JSON.stringify(o))}catch(e){}if(!SKEY)return;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}clearTimeout(ftimer);ftimer=setTimeout(flush,800)};
 const VK=()=>S.ver==='remnant'?'remnant':'adult';
 const myPosts=v=>(S.posts||[]).filter(x=>(x.ver||'adult')===v);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -999,7 +1008,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(t.id==='suretry'){location.reload();return}});
 document.addEventListener('keydown',e=>{const el=document.getElementById('setup');if(!el||el.hidden||el.dataset.step!=='0')return;if(e.key==='ArrowRight')guideGo(gIdx+1);if(e.key==='ArrowLeft')guideGo(gIdx-1)});
 function setupHide(){const el=document.getElementById('setup');if(el){el.hidden=true;el.innerHTML='';el.dataset.step=''}tourPaint()}
-function tourPaint(){const b=document.getElementById('tourbar');if(!b)return;const el=document.getElementById('setup');b.hidden=!(needSetup()&&(!el||el.hidden))}
+function tourPaint(){const b=document.getElementById('tourbar');if(!b)return;const el=document.getElementById('setup');b.hidden=!SKEY||!(needSetup()&&(!el||el.hidden))}
 const CLOUDS={gdrive:'Google 드라이브',dropbox:'Dropbox',onedrive:'OneDrive',none:'안 함'};
 function setupClose(){const el=document.getElementById('setup');const n=el.querySelector('#sunk');if(n){const nv=n.value.trim();if(nv!==S.nick&&S.nick&&S.prof)S.nickAt=Date.now();S.nick=nv;}
   const v=el.querySelector('[data-suver][aria-pressed=true]');if(v)S.ver=v.dataset.suver;
@@ -1107,8 +1116,8 @@ document.addEventListener('click',e=>{const el=document.getElementById('daypick'
   if(t.id==='pickday'){dayPick();return}
   if(t.id==='gotoday'){view=today;today_();return}
   if(t.dataset.pickday){view=t.dataset.pickday;el.hidden=true;el.innerHTML='';today_();scrollTo({top:0})}});
-let setupChecked=false;function maybeSetup(){if(setupChecked)return;setupChecked=true;if(needSetup())setupOpen();else tourPaint()}
-function connDone(ok){CONN=ok?'ok':'none';const el=document.getElementById('setup');
+let setupChecked=false;function maybeSetup(){if(setupChecked||!SKEY)return;setupChecked=true;if(needSetup())setupOpen();else tourPaint()}
+function connDone(ok){CONN=ok?'ok':'none';if(!ok&&!SKEY){useStore(KEY);render();maybeSetup()}const el=document.getElementById('setup');
   if(el&&!el.hidden&&el.dataset.step==='1')setupOpen(1);
   if(ok&&!needSetup()&&el&&!el.hidden&&el.dataset.step==='0'&&!S.guided)setupHide();
   if(document.getElementById('v-set'))set_()}
@@ -1168,18 +1177,18 @@ document.addEventListener('change',async e=>{const t=e.target;if('nick' in t.dat
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='lb'){S.lb=+t.value;save();applyMode();return}if(t.dataset.f){L(view)[t.dataset.f]=t.value;save();const b=document.getElementById('dopost');if(b)b.disabled=!((L(view).w||L(view).s)&&S.nick)}
   });
 // ---- 로그인 · 서버 ----
-// 이 기기의 기록은 마지막으로 연결된 계정의 것. 다른 계정이 연결되면 앞 계정 기록은 따로 보관하고 새 계정 기록으로 바꾼다
-const OWN=KEY+'.uid',SETKEEP=['mode','font','tsz','cloud','lo','lc','lb','ink','snd'];
-function adopt(id){let own=null;try{own=localStorage.getItem(OWN)}catch(e){}
-  if(own&&own!==id){
-    try{localStorage.setItem(KEY+'.'+own,JSON.stringify(S))}catch(e){}
-    const keep={};for(const k of SETKEEP)if(S[k]!=null)keep[k]=S[k];
-    let mine=null;try{const r=localStorage.getItem(KEY+'.'+id);if(r)mine=JSON.parse(r)}catch(e){}
-    for(const k of Object.keys(S))delete S[k];Object.assign(S,blank(),mine||keep);
-    for(const k of Object.keys(pushed))delete pushed[k];
-    try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.removeItem(KEY+'.'+id)}catch(e){}
-  }
-  try{localStorage.setItem(OWN,id)}catch(e){}}
+// 계정 연결 전에 이 기기에 쓴 기록(주인을 모르는 기록)은 계정에 자동으로 올리지 않는다. 본인 기록인지 물어보고 합친다
+function anonData(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&((d.plans||[]).length||Object.keys(d.log||{}).length||(d.posts||[]).length))return d}catch(e){}return null}
+function anonSig(d){return Object.keys(d.log||{}).length+':'+JSON.stringify(d).length}
+function offerMerge(){if(!UID||SKEY===KEY)return;const d=anonData();if(!d)return;let no=null;try{no=localStorage.getItem(KEY+'.keep.'+UID)}catch(e){}if(no===anonSig(d))return;
+  const el=document.getElementById('mergesheet');if(!el)return;const n=Object.keys(d.log||{}).length;
+  el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="mgh"><p class="mute">이 기기에 남아 있는 기록</p><h2 id="mgh">계정에 연결되지 않은 기록이 있어요</h2>
+  <p>이 기기에 계정과 연결되지 않은 묵상 기록이 ${n}일 있어요${d.nick?` (닉네임 ${esc(d.nick)})`:''}. 직접 쓴 기록이 맞으면 지금 계정에 합쳐요. 다른 사람의 기록이면 합치지 마세요.</p>
+  <p class="note">합치면 계정에 있는 기록은 그대로 두고 빈 날과 빈 칸만 채워요.</p>
+  <div class="btnrow"><button class="btn ghost" id="mgno">내 기록이 아니에요</button><button class="btn" id="mgyes">내 기록이 맞아요, 합치기</button></div></div>`;el.hidden=false}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const el=document.getElementById('mergesheet');
+  if(t.id==='mgyes'){const d=anonData();el.hidden=true;el.innerHTML='';if(!d)return;const m=importText(JSON.stringify({app:'40일',v:2,data:Object.assign({},d,{set:null})}));try{localStorage.removeItem(KEY)}catch(e){}toast('이 기기의 기록을 계정에 합쳤어요.');note('bkmsg',m);return}
+  if(t.id==='mgno'){const d=anonData();el.hidden=true;el.innerHTML='';if(d)try{localStorage.setItem(KEY+'.keep.'+UID,anonSig(d))}catch(e){}toast('합치지 않았어요. 그 기록은 이 기기에 그대로 있어요.');return}});
 const dayId=k=>'d'+k.replace(/-/g,'');
 const mineCol=()=>DB.collection('data/users/'+UID);
 // SY: 서버에 실제로 저장이 끝난 값. 이 기기 기록이 SY와 다르면 아직 서버에 못 올린 수정이라 서버 값으로 덮지 않는다
@@ -1224,7 +1233,8 @@ function subscribe(){
     const db=await claude.use('db'),u=await claude.use('user');
     if(!db||!u){connDone(false);return}
     const id=await u.id();if(!id){connDone(false);return}
-    adopt(id);
+    try{const k=KEY+'.u.'+id;if(!localStorage.getItem(k)){const o=localStorage.getItem(KEY+'.'+id);if(o){localStorage.setItem(k,o);localStorage.removeItem(KEY+'.'+id)}}localStorage.removeItem(KEY+'.uid')}catch(e){}
+    useStore(KEY+'.u.'+id);
     try{IS_OWNER=!!(await u.isOwner())}catch(e){}
     const snap=await db.collection('data/users/'+id).get();
     DB=db;UID=id;syLoad(id);
@@ -1236,24 +1246,27 @@ function subscribe(){
         else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=S.log[k]?JSON.stringify(S.log[k]):null,dirty=loc!=null&&SY[k]!=null&&loc!==SY[k]&&loc!==j;
           if(!dirty){S.log[k]=v;SY[k]=j}pushed[k]=j}}
       sySave();
-      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+      try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}
       flush();
     }else if(!(snap.metadata&&snap.metadata.fromCache)){flush();pushPosts()}
-    subscribe();render();connDone(true);maybeSetup();
+    subscribe();render();connDone(true);maybeSetup();offerMerge();
     mineCol().onSnapshot(q=>{let ch=false;
       for(const d of q.docs){const v=Object.assign({},d.data());
         if(d.id==='state'){const st=JSON.stringify({plans:v.plans||[],nick:v.nick||'',ver:v.ver||'adult',posts:v.posts||[],replies:v.replies||[],prof:v.prof||null,ppl:v.ppl||[],nickAt:v.nickAt||0});if(st!==pushed.state){pushed.state=st;SY.state=st;if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];ch=true}}
         else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=JSON.stringify(S.log[k]||{});if(j!==pushed[k]&&(loc===(pushed[k]||'{}')||!S.log[k])){S.log[k]=v;pushed[k]=j;SY[k]=j;ch=true}}}
-      if(ch){sySave();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}remoteRender()}
+      if(ch){sySave();try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}remoteRender()}
     },()=>{});
   }catch(e){DB=null;connDone(false)}
 })();
 // 자정이 지나면 오늘 날짜를 새로 잡는다. 오늘을 보고 있었으면 새 오늘로 넘어간다
 function rollDay(){const t=ymd(new Date());if(t===today)return;const follow=view===today;today=t;if(follow)view=t;remoteRender()}
 setInterval(rollDay,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});addEventListener('focus',rollDay);
-setTimeout(maybeSetup,900);
-setTimeout(()=>{if(CONN==='wait')connDone(false)},30000);
-(async()=>{try{if(window.claude&&claude.use){DL=await claude.use('downloads');if(DL)set_()}}catch(e){}})();
+setTimeout(()=>{if(CONN==='wait')connDone(false)},8000);
+(async()=>{try{if(window.claude&&claude.use){DL=await claude.use('downloads');if(DL&&SKEY)set_()}}catch(e){}})();
+// 누구인지 확인되기 전에는 기록 화면 대신 불러오는 중 표시
+{const LOADING='<p class="mute" style="text-align:center;margin-top:30vh">기록을 불러오는 중이에요…</p>';
+ const gate=(f,id)=>function(){if(!SKEY){const el=document.getElementById(id);if(el)el.innerHTML=LOADING;return}return f.apply(this,arguments)};
+ today_=gate(today_,'v-today');year_=gate(year_,'v-year');with_=gate(with_,'v-with');set_=gate(set_,'v-set')}
 applyMode();render();
 }
 
