@@ -779,13 +779,15 @@ function importText(txt){
 // 지우기: 계정이 연결돼 있으면 '지우는 중' 표시를 남기고 서버로 올리는 것을 멈춘 채 지운다.
 // 다 지워진 게 확인되면 이 기기 기록도 지운다. 실패하면 멈춘 채로 두고 다시 지우거나 취소할 수 있다
 let WIPING=false,WIPEBUSY=false;const WKEY=()=>KEY+'.wipe.'+UID;
-async function runWipe(){WIPEBUSY=true;try{return await wipeServer()}finally{WIPEBUSY=false}}
+// 지우기 표시는 시작할 때 한 번 읽어서 넘긴다(다른 탭이 도중에 표시를 지워도 영향 없게)
+async function runWipe(){WIPEBUSY=true;let m=null;try{m=JSON.parse(localStorage.getItem(WKEY())||'null')}catch(e){}if(!m||typeof m!=='object')m={};
+  try{return await wipeServer(m)}finally{WIPEBUSY=false}}
 async function wipeAll(b){
   if(WIPEBUSY)return;
   if(Date.now()-wipeArm>8000){wipeArm=Date.now();b.textContent='정말 지울까요? 한 번 더 누르면 모두 지워져요';return}
   b.disabled=true;b.textContent='지우는 중…';
   // 지우기 표시에는 시작할 때의 지운 횟수를 적어 둔다. 다시 시도할 때 서버 숫자가 이미 올라가 있으면 지우기가 끝난 것이다
-  if(DB){WIPING=true;clearTimeout(ftimer);try{if(!localStorage.getItem(WKEY()))localStorage.setItem(WKEY(),JSON.stringify(TABEP))}catch(e){}}
+  if(DB){WIPING=true;clearTimeout(ftimer);try{if(!localStorage.getItem(WKEY()))localStorage.setItem(WKEY(),'{}')}catch(e){}}
   const r=await runWipe();
   if(r==='fail'){wipeArm=0;set_();note('bkmsg',WIPEFAIL);return}
   wipeLocal(r);
@@ -1261,11 +1263,12 @@ function pushPosts(){
 function pushReplies(){if(!DB||WIPING)return;for(const v of ['adult','remnant'])DB.doc('replies_'+v+'/'+UID).set({nick:S.nick||'',items:(S.replies||[]).filter(r=>r.ver===v)}).catch(()=>{});DB.doc('replies/'+UID).delete().catch(()=>{})}
 // 서버 기록 지우기: 'ok' 다 지워짐 · 'local' 계정 연결 없음 · 'fail' 남은 것이 있음. 지운 뒤 다시 읽어서 확인한다
 const WIPECOLS=['posts_adult','posts_remnant','replies','replies_adult','replies_remnant','nicks'];
-async function wipeServer(){if(!DB)return 'local';clearTimeout(ftimer);
+async function wipeServer(m){m=m||{};if(!DB)return 'local';clearTimeout(ftimer);
   try{const c=mineCol();const docs=(await c.get()).docs;
     // 앞서 시작한 지우기가 이미 끝났으면(서버 숫자가 표시보다 큼) 다시 지우지 않는다. 그 뒤에 쓴 새 기록을 지우지 않기 위해서다
-    const E=epOf(docs.find(d=>d.id==='epoch'));let m=null;try{m=JSON.parse(localStorage.getItem(WKEY())||'null')}catch(e){}
-    if(m&&typeof m==='object'&&epNewer(E,epNorm(m))){epSet(E);return 'ok'}
+    // 서버 숫자의 id가 이 지우기가 올리려던 id(m.op)와 같으면, 앞서 이 지우기가 이미 끝난 것이다
+    const E=epOf(docs.find(d=>d.id==='epoch'));
+    if(m.op&&E.id===m.op){epSet(E);return 'ok'}
     for(const d of docs){if(d.id==='epoch')continue;await c.doc(d.id).delete().catch(()=>{})}
     for(const p of WIPECOLS)await DB.doc(p+'/'+UID).delete().catch(()=>{});
     if((await c.get()).docs.some(d=>d.id!=='epoch'))return 'fail';
@@ -1274,6 +1277,7 @@ async function wipeServer(){if(!DB)return 'local';clearTimeout(ftimer);
     // 올리기 직전에 서버 숫자를 다시 읽어 그보다 크게 한다(늦게 끝난 지우기가 숫자를 되돌리지 않게)
     const E2=epOf((await c.get()).docs.find(d=>d.id==='epoch'));
     const e={n:Math.max(E2.n,TABEP.n)+1,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8)};
+    m.op=e.id;try{localStorage.setItem(WKEY(),JSON.stringify(m))}catch(x){}
     await c.doc('epoch').set(e);epSet(e);return 'ok'}catch(e){return 'fail'}}
 function remoteRender(){const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){pendAll=true;return}render()}
 let pendAll=false;document.addEventListener('focusout',()=>{if(pendAll){pendAll=false;setTimeout(()=>{const a=document.activeElement;if(!a||(a.tagName!=='INPUT'&&a.tagName!=='TEXTAREA'))render();else pendAll=true},0)}});
@@ -1296,11 +1300,13 @@ function subscribe(){
     const id=await u.id();if(!id){connDone(false);return}
     try{const k=KEY+'.u.'+id;if(!localStorage.getItem(k)){const o=localStorage.getItem(KEY+'.'+id);if(o){localStorage.setItem(k,o);localStorage.removeItem(KEY+'.'+id)}}localStorage.removeItem(KEY+'.uid')}catch(e){}
     devClose();useStore(KEY+'.u.'+id);
+    // 기록을 읽어 온 바로 그때의 지운 횟수를 함께 잡아 둔다. 연결을 기다리는 동안 다른 탭이 지우면 아래에서 알아챈다
+    try{TABEP=epNorm(JSON.parse(localStorage.getItem(KEY+'.ep.'+id)||'0'))}catch(e){TABEP={n:0,id:''}}
     try{IS_OWNER=!!(await u.isOwner())}catch(e){}
     const snap=await db.collection('data/users/'+id).get();
     DB=db;UID=id;syLoad(id);
     try{WIPING=!!localStorage.getItem(WKEY())}catch(e){}
-    TABEP=epGet();
+    {const L=epGet();if(epNewer(L,TABEP)){resetLocal();TABEP=L}}
     {const E=epOf(snap.docs.find(d=>d.id==='epoch'));
      if(epNewer(E,TABEP)){const had=Object.keys(S.log||{}).length||(S.plans||[]).length;resetLocal();epSet(E);if(had)setTimeout(()=>{note('bkmsg','다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.');toast('다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.')},300)}}
     if(snap.docs.length){
