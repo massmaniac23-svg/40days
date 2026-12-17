@@ -524,6 +524,7 @@ function today_(){
   const el=document.getElementById('v-today'),p=active();
   if(!p){el.innerHTML=startView();return}
   if(view<MIN_DAY||view>today)view=today;
+  el.dataset.day=view;
   const i=diff(p.start,view),ti=diff(p.start,today),N=len(p),OUT=i<0||i>=N,[pn,pd,pl,D]=OUT?['','','',['','','','',null,null]]:partAt(p,i),l=S.log[view]||{};
   const vy=view.slice(0,4),when=(vy!==today.slice(0,4)?vy+'.':'')+dot(view);
   let full=0;for(let k=0;k<=ti;k++)if(cnt(ymd(add(parse(p.start),k)))===3)full++;
@@ -1174,7 +1175,7 @@ document.addEventListener('click',e=>{
   else if('cheer' in t.dataset){t.textContent='기도했어요';t.disabled=true}
 });
 document.addEventListener('change',async e=>{const t=e.target;if('nick' in t.dataset){const v=t.value.trim();if(v===S.nick)return;const r=await nickCheck(v);if(!r.ok){t.value=S.nick||'';nkMsg(t,r.msg+' 원래 닉네임으로 되돌렸어요.',false);return}S.nick=v;save();claimNick();pushPosts();pushReplies();toast('닉네임을 바꿨어요.');with_();set_();return}if(t.id==='sd')startDate=t.value;if(t.dataset.f)year_()});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='lb'){S.lb=+t.value;save();applyMode();return}if(t.dataset.f){L(view)[t.dataset.f]=t.value;save();const b=document.getElementById('dopost');if(b)b.disabled=!((L(view).w||L(view).s)&&S.nick)}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='lb'){S.lb=+t.value;save();applyMode();return}if(t.dataset.f){const vt=t.closest('#v-today'),d=(vt&&vt.dataset.day)||view;L(d)[t.dataset.f]=t.value;save();const b=document.getElementById('dopost');if(b)b.disabled=!((L(d).w||L(d).s)&&S.nick)}
   });
 // ---- 로그인 · 서버 ----
 // 계정 연결 전에 이 기기에 쓴 기록(주인을 모르는 기록)은 계정에 자동으로 올리지 않는다. 본인 기록인지 물어보고 합친다
@@ -1261,7 +1262,10 @@ function subscribe(){
   }catch(e){DB=null;connDone(false)}
 })();
 // 자정이 지나면 오늘 날짜를 새로 잡는다. 오늘을 보고 있었으면 새 오늘로 넘어간다
-function rollDay(){const t=ymd(new Date());if(t===today)return;const follow=view===today;today=t;if(follow)view=t;remoteRender()}
+// 오늘 화면에서 글을 쓰는 중이면 쓰기를 마칠 때까지 기다렸다가 넘어간다
+let rollWait=false;
+function rollDay(){const t=ymd(new Date());if(t===today)return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')&&a.closest('#v-today')){rollWait=true;return}rollWait=false;const follow=view===today;today=t;if(follow)view=t;remoteRender()}
+document.addEventListener('focusout',()=>{if(rollWait)setTimeout(rollDay,0)});
 setInterval(rollDay,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});addEventListener('focus',rollDay);
 setTimeout(()=>{if(CONN==='wait')connDone(false)},8000);
 (async()=>{try{if(window.claude&&claude.use){DL=await claude.use('downloads');if(DL&&SKEY)set_()}}catch(e){}})();
