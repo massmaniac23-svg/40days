@@ -682,7 +682,7 @@ function set_(){
   <h2>개인정보</h2>
   ${S.ver==='remnant'?(S.guard&&S.guard.at?`<p class="mute">보호자 동의 · ${esc(String(S.guard.at).slice(0,10).replace(/-/g,'. '))}.</p><p><button class="link" id="grevoke">보호자 동의 거두기</button></p>`:'<p class="mute">보호자 동의 · 아직 받지 않았어요.</p><p><button class="link" id="gask">보호자 동의 받기</button></p>'):''}
   <details class="ac"><summary>개인정보 처리방침</summary>${privacyHTML()}</details>
-  <p style="margin-top:16px"><button class="btn ghost danger" id="wipe">기록 모두 지우기</button></p>
+  <p style="margin-top:16px"><button class="btn ghost danger" id="wipe">기록 모두 지우기</button>${WIPING?' <button class="btn ghost" id="wipecancel">지우기 취소</button>':''}</p>${WIPING?'<p class="note">지우는 중이에요. 다 지울 때까지 기록을 계정에 올리지 않아요.</p>':''}
   <p class="note">${DB?'이 기기와 계정에 저장된 묵상 기록, 나눔 글, 댓글이 모두 지워져요. 화면 설정은 남아요.':'이 기기에 저장된 기록이 모두 지워져요. 화면 설정은 남아요.'} 지우기 전에 기록 파일로 저장해 두면 다시 불러올 수 있어요.</p>
   <h2>챌린지</h2>
   ${p?`<p class="mute">지금 ${PLANS[p.type].name} 챌린지가 진행 중이에요.</p><p style="margin-top:12px" class="btnrow"><button class="btn ghost" id="coursebtn">코스 바꾸기</button><button class="btn ghost" id="stop">이 챌린지 내려놓기</button></p>`:'<p class="mute">오늘 탭에서 새 챌린지를 시작할 수 있어요.</p>'}`;
@@ -774,17 +774,27 @@ function importText(txt){
   save();pushPosts();render();
   return days||plans?`불러왔어요. 기록 ${days}일, 챌린지 ${plans}개가 더해졌어요. 이미 있던 기록은 그대로 두고 빈 곳만 채웠어요.`:sets?'불러왔어요. 화면 설정을 옮겨 왔어요. 기록은 이미 같은 것이 있어요.':'불러왔어요. 새로 더해진 기록은 없어요. 이미 같은 기록이 있어요.';
 }
+// 지우기: 계정이 연결돼 있으면 '지우는 중' 표시를 남기고 서버로 올리는 것을 멈춘 채 지운다.
+// 다 지워진 게 확인되면 이 기기 기록도 지운다. 실패하면 멈춘 채로 두고 다시 지우거나 취소할 수 있다
+let WIPING=false;const WKEY=()=>KEY+'.wipe.'+UID;
 async function wipeAll(b){
   if(Date.now()-wipeArm>8000){wipeArm=Date.now();b.textContent='정말 지울까요? 한 번 더 누르면 모두 지워져요';return}
   b.disabled=true;b.textContent='지우는 중…';
+  if(DB){WIPING=true;clearTimeout(ftimer);try{localStorage.setItem(WKEY(),'1')}catch(e){}}
   const r=await wipeServer();
-  if(r==='fail'){b.disabled=false;wipeArm=0;b.textContent='기록 모두 지우기';note('bkmsg','계정에 저장된 기록을 다 지우지 못했어요. 이 기기의 기록도 그대로 두었어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');for(const k of Object.keys(pushed))delete pushed[k];try{flush();pushPosts();pushReplies();claimNick()}catch(e){}return}
+  if(r==='fail'){wipeArm=0;set_();note('bkmsg',WIPEFAIL);return}
+  wipeLocal(r);
+}
+const WIPEFAIL='계정에 저장된 기록을 다 지우지 못했어요. 지우기를 마칠 때까지 기록을 계정에 올리지 않아요. 인터넷 연결을 확인하고 "기록 모두 지우기"를 다시 눌러 주세요. 지우지 않으려면 "지우기 취소"를 눌러 주세요.';
+function wipeLocal(r){
+  WIPING=false;try{if(UID)localStorage.removeItem(WKEY())}catch(e){}
   const keep={mode:S.mode,font:S.font,tsz:S.tsz,cloud:S.cloud,lo:S.lo,lc:S.lc,lb:S.lb,ink:S.ink,snd:S.snd,ver:S.ver};
   for(const k of Object.keys(S))delete S[k];Object.assign(S,blank(),keep);
   for(const k of Object.keys(pushed))delete pushed[k];
   for(const k of Object.keys(SY))delete SY[k];sySave();
   save();render();note('bkmsg',r==='ok'?'이 기기와 계정에 저장된 기록을 모두 지웠어요.':'이 기기의 기록을 지웠어요. 계정에 연결돼 있지 않아서 계정에 저장된 기록은 지우지 못했어요. 연결된 상태에서 한 번 더 지워 주세요.');
 }
+function wipeCancel(){WIPING=false;try{localStorage.removeItem(WKEY())}catch(e){}for(const k of Object.keys(pushed))delete pushed[k];flush();pushPosts();pushReplies();claimNick();set_();note('bkmsg','지우기를 취소했어요. 이 기기의 기록을 계정에 다시 올렸어요.')}
 function needGuard(){return S.ver==='remnant'&&!(S.guard&&S.guard.at)}
 const COLLECT=[['로그인 정보','Claude 계정의 고유 번호 (Claude가 이 앱에 알려 주는 값)'],['나눔 이름','닉네임 (실명이 아니어도 돼요)'],['묵상 기록','한 단어, 한 문장, 아침·낮·밤 표시와 한 줄, 루틴 체크, 챌린지 날짜'],['나눔','나눔에 올리기로 고른 날의 글과 남긴 댓글']];
 function guardOpen(next,no){
@@ -951,7 +961,7 @@ function toast(m){const n=document.createElement('p');n.className='mtoast';n.tex
 const BADMSG='바르고 고운 말로 나눠 주세요. 욕설이 들어간 글은 올릴 수 없어요.';
 async function nickTaken(n){if(!DB)return null;const k=nkey(n),seen=new Set();
   for(const c of ['nicks','posts_adult','posts_remnant','replies']){try{const q=await DB.collection(c).get();for(const d of q.docs){if(d.id===UID)continue;const v=d.data()||{};const x=v.n||v.nick;if(x&&nkey(x)===k)return true}}catch(e){}}return false}
-function claimNick(){if(DB&&S.nick)DB.doc('nicks/'+UID).set({n:S.nick,at:Date.now()}).catch(()=>{})}
+function claimNick(){if(DB&&!WIPING&&S.nick)DB.doc('nicks/'+UID).set({n:S.nick,at:Date.now()}).catch(()=>{})}
 function setupOpen(step){
   const el=document.getElementById('setup');if(!el)return;if(step==null)step=S.guided?1:0;el.dataset.step=step;
   if(step===0){el.innerHTML=guideHTML();el.hidden=false;gIdx=0;guidePaint(0);tourPaint();return}
@@ -1147,6 +1157,7 @@ document.addEventListener('click',e=>{
   if(t.id==='bkcopy'){doCopy();return}
   if(t.id==='bkpastego'){note('bkmsg',importText(document.getElementById('bkpaste').value));return}
   if(t.id==='wipe'){wipeAll(t);return}
+  if(t.id==='wipecancel'){wipeCancel();return}
   if(t.id==='gask'){guardOpen(()=>set_());return}
   if(t.id==='grevoke'){S.guard=null;save();set_();note('bkmsg','보호자 동의를 거두었어요. 이제 나눔에 올릴 수 없어요. 저장된 기록까지 지우려면 아래 "기록 모두 지우기"를 눌러 주세요.');return}
   if(t.dataset.g){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');document.getElementById('gok').disabled=document.querySelectorAll('#guard [data-g][aria-pressed=true]').length<3;return}
@@ -1202,16 +1213,16 @@ const jp=s=>{try{return s?JSON.parse(s):null}catch(e){return null}};
 function applyState(m){if(m.prof)S.prof=m.prof;if(m.ppl)S.ppl=m.ppl;if(m.nickAt)S.nickAt=m.nickAt;S.plans=m.plans||[];S.nick=m.nick||S.nick;S.ver=m.ver||S.ver;S.posts=m.posts||[];S.replies=m.replies||[]}
 const stJ=o=>JSON.stringify({plans:o.plans||[],nick:o.nick||'',ver:o.ver||'adult',posts:o.posts||[],replies:o.replies||[],prof:o.prof||null,ppl:o.ppl||[],nickAt:o.nickAt||0});
 function flush(){
-  if(!DB)return;
+  if(!DB||WIPING)return;
   const st=stJ(S);
   if(pushed.state!==st){pushed.state=st;mineCol().doc('state').set(JSON.parse(st)).then(()=>{SY.state=st;sySave()}).catch(()=>{pushed.state=''})}
   for(const k of Object.keys(S.log)){const j=JSON.stringify(S.log[k]);if(pushed[k]!==j){pushed[k]=j;mineCol().doc(dayId(k)).set(Object.assign({date:k},S.log[k])).then(()=>{SY[k]=j;sySave()}).catch(()=>{pushed[k]=''})}}
 }
 function pushPosts(){
-  if(!DB)return;
+  if(!DB||WIPING)return;
   for(const v of ['adult','remnant'])DB.doc('posts_'+v+'/'+UID).set({nick:S.nick||'',items:myPosts(v)}).catch(()=>{});
 }
-function pushReplies(){if(DB)DB.doc('replies/'+UID).set({nick:S.nick||'',items:S.replies||[]}).catch(()=>{})}
+function pushReplies(){if(DB&&!WIPING)DB.doc('replies/'+UID).set({nick:S.nick||'',items:S.replies||[]}).catch(()=>{})}
 // 서버 기록 지우기: 'ok' 다 지워짐 · 'local' 계정 연결 없음 · 'fail' 남은 것이 있음. 지운 뒤 다시 읽어서 확인한다
 async function wipeServer(){if(!DB)return 'local';clearTimeout(ftimer);
   try{const c=mineCol();for(const d of (await c.get()).docs)await c.doc(d.id).delete().catch(()=>{});
@@ -1243,6 +1254,7 @@ function subscribe(){
     try{IS_OWNER=!!(await u.isOwner())}catch(e){}
     const snap=await db.collection('data/users/'+id).get();
     DB=db;UID=id;syLoad(id);
+    try{WIPING=!!localStorage.getItem(WKEY())}catch(e){}
     if(snap.docs.length){
       for(const d of snap.docs){const v=Object.assign({},d.data());
         if(d.id==='state'){const st=stJ(v),base=jp(SY.state);applyState(base?merge3(base,jp(stJ(S)),jp(st)):jp(st));SY.state=st;pushed.state=st}
@@ -1252,6 +1264,7 @@ function subscribe(){
       flush();
     }else if(!(snap.metadata&&snap.metadata.fromCache)){flush();pushPosts()}
     subscribe();render();connDone(true);maybeSetup();offerMerge();
+    if(WIPING)wipeServer().then(r=>{if(r==='ok')wipeLocal('ok');else{set_();note('bkmsg',WIPEFAIL)}});
     mineCol().onSnapshot(q=>{let ch=false,more=false;
       for(const d of q.docs){const v=Object.assign({},d.data());
         if(d.id==='state'){const st=stJ(v);if(st!==pushed.state){const base=jp(pushed.state)||jp(SY.state);applyState(base?merge3(base,jp(stJ(S)),jp(st)):jp(st));pushed.state=st;SY.state=st;if(stJ(S)!==st)more=true;ch=true}}
