@@ -1210,10 +1210,10 @@ function offerMerge(){if(!UID||SKEY===KEY)return;const d=anonData();if(!d)return
   const el=document.getElementById('mergesheet');if(!el)return;const n=Object.keys(d.log||{}).length;
   el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="mgh"><p class="mute">이 기기에 남아 있는 기록</p><h2 id="mgh">계정에 연결되지 않은 기록이 있어요</h2>
   <p>이 기기에 계정과 연결되지 않은 묵상 기록이 ${n}일 있어요${d.nick?` (닉네임 ${esc(d.nick)})`:''}. 직접 쓴 기록이 맞으면 지금 계정에 합쳐요. 다른 사람의 기록이면 합치지 마세요.</p>
-  <p class="note">합치면 계정에 있는 기록은 그대로 두고 빈 날과 빈 칸만 채워요.</p>
+  <p class="note">합치면 계정에 있는 기록은 그대로 두고 빈 날과 빈 칸만 채워요. 묵상 기록과 코스만 옮기고, 나눔 글과 보호자 동의는 옮기지 않아요.</p>
   <div class="btnrow"><button class="btn ghost" id="mgno">내 기록이 아니에요</button><button class="btn" id="mgyes">내 기록이 맞아요, 합치기</button></div></div>`;el.hidden=false}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const el=document.getElementById('mergesheet');
-  if(t.id==='mgyes'){const d=anonData();el.hidden=true;el.innerHTML='';if(!d)return;const m=importText(JSON.stringify({app:'40일',v:2,data:Object.assign({},d,{set:null})}));try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'.mine')}catch(e){}toast('이 기기의 기록을 계정에 합쳤어요.');note('bkmsg',m);return}
+  if(t.id==='mgyes'){const d=anonData();el.hidden=true;el.innerHTML='';if(!d)return;const m=importText(JSON.stringify({app:'40일',v:2,data:{plans:Array.isArray(d.plans)?d.plans:[],log:d.log&&typeof d.log==='object'?d.log:{}}}));try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'.mine')}catch(e){}toast('이 기기의 기록을 계정에 합쳤어요.');note('bkmsg',m);return}
   if(t.id==='mgno'){const d=anonData();el.hidden=true;el.innerHTML='';if(d)try{localStorage.setItem(KEY+'.keep.'+UID,anonSig(d))}catch(e){}toast('합치지 않았어요. 그 기록은 이 기기에 그대로 있어요.');return}});
 const dayId=k=>'d'+k.replace(/-/g,'');
 const mineCol=()=>DB.collection('data/users/'+UID);
