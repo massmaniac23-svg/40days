@@ -621,10 +621,10 @@ function with_(){
   <p class="mute">렘넌트와 어른의 나눔 공간은 따로 있어요.</p>
   ${browse?(DB?(FEED.length?FEED.map((x,i)=>`<div class="pcard"><div><b>${esc(x.nick||'이름 없음')}</b> <span class="mute">${dot(x.date)}</span></div><div class="serif" style="font-size:20px;margin-top:4px">${esc(x.w)}</div><p>${esc(x.s)}</p>${x.t?`<p class="desc">${esc(x.t)}</p>`:''}
     <div class="replies">${REPL.filter(r=>r.to===x.uid+'|'+x.date&&(r.ver||'adult')===VK()).map(r=>`<p>${esc(r.t)} <span class="mute">· ${esc(r.nick||'이름 없음')}</span></p>`).join('')}</div>
-    <div class="row" style="margin-top:8px"><input type="text" id="rp${i}" placeholder="마음을 담아 한마디" maxlength="200"><button class="btn ghost" data-reply="${i}" style="flex:none">남기기</button></div></div>`).join(''):'<p class="mute">아직 올라온 나눔이 없어요.</p>')
+    <div class="row" style="margin-top:8px"><input type="text" placeholder="마음을 담아 한마디" maxlength="200" aria-label="${esc(x.nick||'이름 없음')} 님의 나눔에 남길 한마디"><button class="btn ghost" data-reply="${esc(x.uid+'|'+x.date)}" style="flex:none">남기기</button></div></div>`).join(''):'<p class="mute">아직 올라온 나눔이 없어요.</p>')
   :SAMPLE().map((x,i)=>`<div class="pcard"><div><b>${x.n}</b> <span class="mute">${x.d}</span></div><div class="serif" style="font-size:20px;margin-top:4px">${x.w}</div><p>${x.s}</p>${x.t?`<p class="desc">${x.t}</p>`:''}
     <div class="replies">${x.r.map(r=>`<p>${esc(r[0])} <span class="mute">· ${esc(r[1])}</span></p>`).join('')}</div>
-    <div class="row" style="margin-top:8px"><input type="text" id="rp${i}" placeholder="마음을 담아 한마디"><button class="btn ghost" data-reply="${i}" style="flex:none">남기기</button></div></div>`).join('')+'<p class="note">이 나눔들은 예시입니다. 실제 나눔 공간은 계정·서버 단계에서 연결돼요.</p>')
+    <div class="row" style="margin-top:8px"><input type="text" placeholder="마음을 담아 한마디"><button class="btn ghost" data-reply="${i}" style="flex:none">남기기</button></div></div>`).join('')+'<p class="note">이 나눔들은 예시입니다. 실제 나눔 공간은 계정·서버 단계에서 연결돼요.</p>')
   :'<button class="btn ghost" id="browse">나눔 둘러보기</button>'}`;
 }
 function set_(){
@@ -1161,7 +1161,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='dopost'){{const l=S.log[view]||{},pt=document.getElementById('pt');if(hasBad((l.w||'')+' '+(l.s||'')+' '+(pt?pt.value:''))){toast(BADMSG);return}}if(needGuard()){guardOpen(()=>{const b=document.getElementById('dopost');if(b)b.click()});return}const l=S.log[view]||{};S.posts=S.posts||[];S.posts.push({ver:VK(),date:view,w:l.w||'',s:l.s||'',t:document.getElementById('pt').value,at:Date.now()});save();pushPosts();today_();with_()}
   else if(t.id==='unpost'){S.posts=(S.posts||[]).filter(x=>!(x.date===view&&(x.ver||'adult')===VK()));save();pushPosts();today_();with_()}
   else if(t.id==='browse'){browse=true;with_()}
-  else if(t.dataset.reply){const i=+t.dataset.reply,v=document.getElementById('rp'+i).value.trim();if(v&&hasBad(v)){toast(BADMSG);return}if(v&&needGuard()){guardOpen(()=>{if(t.isConnected)t.click()});return}if(v){if(DB){const x=FEED[i];S.replies=S.replies||[];S.replies.push({to:x.uid+'|'+x.date,ver:VK(),t:v,at:Date.now()});save();pushReplies()}else{SAMPLE()[i].r.push([v,S.nick||'나']);with_()}}}
+  else if(t.dataset.reply){const inp=t.parentNode.querySelector('input'),v=(inp&&inp.value||'').trim();if(v&&hasBad(v)){toast(BADMSG);return}if(v&&needGuard()){guardOpen(()=>{if(t.isConnected)t.click()});return}if(v){if(DB){const key=t.dataset.reply,x=FEED.find(f=>f.uid+'|'+f.date===key);if(!x){toast('이 나눔은 내려갔어요.');return}S.replies=S.replies||[];S.replies.push({to:key,ver:VK(),t:v,at:Date.now()});save();pushReplies();inp.value=''}else{SAMPLE()[+t.dataset.reply].r.push([v,S.nick||'나']);with_()}}}
   else if('cheer' in t.dataset){t.textContent='기도했어요';t.disabled=true}
 });
 document.addEventListener('change',async e=>{const t=e.target;if('nick' in t.dataset){const v=t.value.trim();if(v===S.nick)return;const r=await nickCheck(v);if(!r.ok){t.value=S.nick||'';nkMsg(t,r.msg+' 원래 닉네임으로 되돌렸어요.',false);return}S.nick=v;save();claimNick();pushPosts();pushReplies();toast('닉네임을 바꿨어요.');with_();set_();return}if(t.id==='sd')startDate=t.value;if(t.dataset.f)year_()});
