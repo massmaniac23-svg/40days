@@ -684,7 +684,7 @@ function set_(){
   <h2>개인정보</h2>
   ${S.ver==='remnant'?(S.guard&&S.guard.at?`<p class="mute">보호자 동의 · ${esc(String(S.guard.at).slice(0,10).replace(/-/g,'. '))}.</p><p><button class="link" id="grevoke">보호자 동의 거두기</button></p>`:'<p class="mute">보호자 동의 · 아직 받지 않았어요.</p><p><button class="link" id="gask">보호자 동의 받기</button></p>'):''}
   <details class="ac"><summary>개인정보 처리방침</summary>${privacyHTML()}</details>
-  <p style="margin-top:16px"><button class="btn ghost danger" id="wipe">기록 모두 지우기</button>${WIPING?' <button class="btn ghost" id="wipecancel">지우기 취소</button>':''}</p>${WIPING?'<p class="note">지우는 중이에요. 다 지울 때까지 기록을 계정에 올리지 않아요.</p>':''}
+  <p style="margin-top:16px"><button class="btn ghost danger" id="wipe">기록 모두 지우기</button>${WIPING&&!WIPEBUSY?' <button class="btn ghost" id="wipecancel">지우기 취소</button>':''}</p>${WIPING?'<p class="note">지우는 중이에요. 다 지울 때까지 기록을 계정에 올리지 않아요.</p>':''}
   <p class="note">${DB?'이 기기와 계정에 저장된 묵상 기록, 나눔 글, 댓글이 모두 지워져요. 화면 설정은 남아요.':'이 기기에 저장된 기록이 모두 지워져요. 화면 설정은 남아요.'} 지우기 전에 기록 파일로 저장해 두면 다시 불러올 수 있어요.</p>
   <h2>챌린지</h2>
   ${p?`<p class="mute">지금 ${PLANS[p.type].name} 챌린지가 진행 중이에요.</p><p style="margin-top:12px" class="btnrow"><button class="btn ghost" id="coursebtn">코스 바꾸기</button><button class="btn ghost" id="stop">이 챌린지 내려놓기</button></p>`:'<p class="mute">오늘 탭에서 새 챌린지를 시작할 수 있어요.</p>'}`;
@@ -778,12 +778,14 @@ function importText(txt){
 }
 // 지우기: 계정이 연결돼 있으면 '지우는 중' 표시를 남기고 서버로 올리는 것을 멈춘 채 지운다.
 // 다 지워진 게 확인되면 이 기기 기록도 지운다. 실패하면 멈춘 채로 두고 다시 지우거나 취소할 수 있다
-let WIPING=false;const WKEY=()=>KEY+'.wipe.'+UID;
+let WIPING=false,WIPEBUSY=false;const WKEY=()=>KEY+'.wipe.'+UID;
+async function runWipe(){WIPEBUSY=true;try{return await wipeServer()}finally{WIPEBUSY=false}}
 async function wipeAll(b){
+  if(WIPEBUSY)return;
   if(Date.now()-wipeArm>8000){wipeArm=Date.now();b.textContent='정말 지울까요? 한 번 더 누르면 모두 지워져요';return}
   b.disabled=true;b.textContent='지우는 중…';
   if(DB){WIPING=true;clearTimeout(ftimer);try{localStorage.setItem(WKEY(),'1')}catch(e){}}
-  const r=await wipeServer();
+  const r=await runWipe();
   if(r==='fail'){wipeArm=0;set_();note('bkmsg',WIPEFAIL);return}
   wipeLocal(r);
 }
@@ -796,7 +798,7 @@ function wipeLocal(r){
   for(const k of Object.keys(SY))delete SY[k];sySave();
   save();render();note('bkmsg',r==='ok'?'이 기기와 계정에 저장된 기록을 모두 지웠어요.':'이 기기의 기록을 지웠어요. 계정에 연결돼 있지 않아서 계정에 저장된 기록은 지우지 못했어요. 연결된 상태에서 한 번 더 지워 주세요.');
 }
-function wipeCancel(){WIPING=false;try{localStorage.removeItem(WKEY())}catch(e){}for(const k of Object.keys(pushed))delete pushed[k];flush();pushPosts();pushReplies();claimNick();set_();note('bkmsg','지우기를 취소했어요. 이 기기의 기록을 계정에 다시 올렸어요.')}
+function wipeCancel(){if(WIPEBUSY)return;WIPING=false;try{localStorage.removeItem(WKEY())}catch(e){}for(const k of Object.keys(pushed))delete pushed[k];flush();pushPosts();pushReplies();claimNick();set_();note('bkmsg','지우기를 취소했어요. 이 기기의 기록을 계정에 다시 올렸어요.')}
 function needGuard(){return S.ver==='remnant'&&!(S.guard&&S.guard.at)}
 const COLLECT=[['로그인 정보','Claude 계정의 고유 번호 (Claude가 이 앱에 알려 주는 값)'],['나눔 이름','닉네임 (실명이 아니어도 돼요)'],['묵상 기록','한 단어, 한 문장, 아침·낮·밤 표시와 한 줄, 루틴 체크, 챌린지 날짜'],['나눔','나눔에 올리기로 고른 날의 글과 남긴 댓글']];
 function guardOpen(next,no){
@@ -1213,7 +1215,9 @@ function offerMerge(){if(!UID||SKEY===KEY)return;const d=anonData();if(!d)return
   <p class="note">합치면 계정에 있는 기록은 그대로 두고 빈 날과 빈 칸만 채워요. 묵상 기록과 코스만 옮기고, 나눔 글과 보호자 동의는 옮기지 않아요.</p>
   <div class="btnrow"><button class="btn ghost" id="mgno">내 기록이 아니에요</button><button class="btn" id="mgyes">내 기록이 맞아요, 합치기</button></div></div>`;el.hidden=false}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const el=document.getElementById('mergesheet');
-  if(t.id==='mgyes'){const d=anonData();el.hidden=true;el.innerHTML='';if(!d)return;const m=importText(JSON.stringify({app:'40일',v:2,data:{plans:Array.isArray(d.plans)?d.plans:[],log:d.log&&typeof d.log==='object'?d.log:{}}}));try{localStorage.removeItem(KEY)}catch(e){}toast('이 기기의 기록을 계정에 합쳤어요.');note('bkmsg',m);return}
+  if(t.id==='mgyes'){const d=anonData();el.hidden=true;el.innerHTML='';if(!d)return;const m=importText(JSON.stringify({app:'40일',v:2,data:{plans:Array.isArray(d.plans)?d.plans:[],log:d.log&&typeof d.log==='object'?d.log:{}}}));let ok=false;try{const x=JSON.parse(localStorage.getItem(SKEY)||'{}');ok=Object.keys(d.log||{}).every(k=>x.log&&x.log[k])}catch(e){}
+    if(!ok){toast('기기 저장 공간에 저장하지 못했어요. 원래 기록은 그대로 있어요.');return}
+    try{localStorage.setItem(KEY+'.keep.'+UID,anonSig(d))}catch(e){}toast('이 기기의 기록을 계정에 합쳤어요. 원래 기록도 이 기기에 그대로 남겨 두었어요.');note('bkmsg',m);return}
   if(t.id==='mgno'){const d=anonData();el.hidden=true;el.innerHTML='';if(d)try{localStorage.setItem(KEY+'.keep.'+UID,anonSig(d))}catch(e){}toast('합치지 않았어요. 그 기록은 이 기기에 그대로 있어요.');return}});
 const dayId=k=>'d'+k.replace(/-/g,'');
 const mineCol=()=>DB.collection('data/users/'+UID);
@@ -1272,18 +1276,21 @@ function subscribe(){
     DB=db;UID=id;syLoad(id);
     try{WIPING=!!localStorage.getItem(WKEY())}catch(e){}
     if(snap.docs.length){
+      const auth0=!(snap.metadata&&(snap.metadata.fromCache||snap.metadata.hasPendingWrites));
       for(const d of snap.docs){const v=Object.assign({},d.data());
         // 서버가 확인해 준 값(SY)이 없으면 빈 값을 기준으로 삼는다. 그러면 이 기기에서 쓴 칸은 지키고 빈 칸만 서버 값으로 채운다
-        if(d.id==='state'){const st=stJ(v);applyState(merge3(jp(SY.state)||jp(stJ({})),jp(stJ(S)),jp(st)));SY.state=st;pushed.state=st}
-        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v);S.log[k]=S.log[k]?merge3(jp(SY[k])||{},S.log[k],v):v;SY[k]=j;pushed[k]=j}}
+        if(d.id==='state'){const st=stJ(v);applyState(merge3(jp(SY.state)||jp(stJ({})),jp(stJ(S)),jp(st)));if(auth0)SY.state=st;pushed.state=st}
+        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v);S.log[k]=S.log[k]?merge3(jp(SY[k])||{},S.log[k],v):v;if(auth0)SY[k]=j;pushed[k]=j}}
       sySave();
       try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}
       flush();
     }else if(!(snap.metadata&&snap.metadata.fromCache)){flush();pushPosts()}
     subscribe();render();connDone(true);maybeSetup();offerMerge();
     if(!WIPING)pushReplies();
-    if(WIPING)wipeServer().then(r=>{if(r==='ok')wipeLocal('ok');else{set_();note('bkmsg',WIPEFAIL)}});
+    if(WIPING){const pr=runWipe();set_();pr.then(r=>{if(r==='ok')wipeLocal('ok');else{set_();note('bkmsg',WIPEFAIL)}})}
     mineCol().onSnapshot(q=>{let ch=false,more=false;
+      // 기기에 임시로 남은 값이나 아직 서버가 확정하지 않은 값이 섞인 알림은 무시한다(확정된 알림이 다시 온다)
+      if(q.metadata&&(q.metadata.fromCache||q.metadata.hasPendingWrites))return;
       for(const d of q.docs){const v=Object.assign({},d.data());
         // 비교 기준은 서버가 확인해 준 값(SY)만 쓴다. 보내고 아직 확인 안 된 값(pushed)은 기준으로 쓰지 않는다
         if(d.id==='state'){const st=stJ(v);if(st===pushed.state)SY.state=st;else{applyState(merge3(jp(SY.state)||jp(stJ({})),jp(stJ(S)),jp(st)));SY.state=st;if(stJ(S)===st)pushed.state=st;else more=true;ch=true}}
