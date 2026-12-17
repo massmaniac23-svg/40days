@@ -976,7 +976,7 @@ document.addEventListener('toggle',e=>{if(e.target.closest&&e.target.closest('#v
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{lkey='';placeLight();placePreview()});
 function render(){today_();year_();with_();set_();tourPaint();const w=document.getElementById('wordsheet');if(w&&!w.hidden)wordSheet()}
 // 한 단어 모아보기: 챌린지의 날을 그날 묵상 주제 이름으로 묶는다(1–7 7망대, 8–14 7여정 …). 'n회차'는 하나의 '777 순환'으로
-let wsMode='group',wsPlan=-1,wsOpen='';
+let wsMode='group',wsPlan=-1,wsKey='',wsOpen='',wsBack=null;const pKey=q=>q.type+'|'+q.start;const fdate=s=>s.replace(/-/g,'.');
 function wordGroups(p){const n=len(p),end=endOf(p),out=[];
   for(let i=0;i<n;i++){const date=ymd(add(parse(p.start),i));if(date>end)break;
     const it=(partAt(p,i)||[])[3]||[];let lb=String(it[0]||'');if(/회차$/.test(lb))lb='777 순환';
@@ -984,31 +984,39 @@ function wordGroups(p){const n=len(p),end=endOf(p),out=[];
     if(g&&g.label===lb){g.days.push(d);g.to=i+1}else out.push({label:lb,from:i+1,to:i+1,days:[d]})}
   return out}
 function wordSheet(){const el=document.getElementById('wordsheet');if(!el)return;
-  const ps=S.plans||[];if(wsPlan<0||wsPlan>=ps.length){const a=active();wsPlan=a?ps.indexOf(a):ps.length-1}
+  const fa=document.activeElement,fk=fa&&el.contains(fa)?(fa.id?'#'+fa.id:fa.dataset.wsday?'[data-wsday="'+fa.dataset.wsday+'"]':fa.dataset.wsplan?'[data-wsplan="'+fa.dataset.wsplan+'"]':''):'',was=!el.hidden;
+  // 고른 챌린지는 순서 번호가 아니라 코스 종류+시작일로 기억한다(다른 기기에서 기록이 맞춰져 순서가 바뀌어도 그대로)
+  const ps=S.plans||[];wsPlan=wsKey?ps.findIndex(q=>pKey(q)===wsKey):-1;
+  if(wsPlan<0){const a=active();wsPlan=a?ps.indexOf(a):ps.length-1;if(wsKey)wsOpen='';wsKey=wsPlan>=0?pKey(ps[wsPlan]):''}
   const p=ps[wsPlan];
-  const sent=d=>`<p class="wss">${dot(d.date)} · ${d.s?esc(d.s):'적은 문장이 없어요.'}</p>`;
-  const cell=d=>`<button class="wsd${d.w?'':' none'}" data-wsday="${d.date}" ${d.future?'disabled':''} aria-expanded="${wsOpen===d.date}" aria-label="${d.i+1}일째 ${dot(d.date)}${d.w?', '+esc(d.w):', 비어 있음'}"><span class="mute">${d.i+1}</span><b>${d.w?esc(d.w):'·'}</b></button>`;
+  const sent=d=>`<p class="wss" id="wss">${dot(d.date)} · ${d.s?esc(d.s):'적은 문장이 없어요.'}</p>`;
+  const cell=d=>`<button class="wsd${d.w?'':' none'}" data-wsday="${d.date}" ${d.future?'disabled':''} aria-expanded="${wsOpen===d.date}" ${wsOpen===d.date?'aria-controls="wss"':''} aria-label="${d.i+1}일째 ${dot(d.date)}${d.w?', '+esc(d.w):', 비어 있음'}"><span class="mute">${d.i+1}</span><b>${d.w?esc(d.w):'·'}</b></button>`;
   let body='';
   if(!p)body='<p class="mute">아직 시작한 챌린지가 없어요. 오늘 탭에서 코스를 고르고 한 단어를 적으면 여기에 모여요.</p>';
   else{const gs=wordGroups(p);
-    if(wsMode==='all'){const ds=gs.flatMap(g=>g.days),o=ds.find(d=>d.date===wsOpen);body=`<div class="wsall">${ds.map(cell).join('')}${o?sent(o):''}</div>`}
+    if(wsMode==='all'){const ds=gs.flatMap(g=>g.days);body=`<div class="wsall">${ds.map(d=>cell(d)+(wsOpen===d.date?sent(d):'')).join('')}</div>`}
     else body=gs.map(g=>`<div class="wsg"><h3>${g.from===g.to?g.from:g.from+'–'+g.to}일 · ${esc(g.label)}</h3>${g.days.map(d=>cell(d)+(wsOpen===d.date?sent(d):'')).join('')}</div>`).join('');
     const w=gs.flatMap(g=>g.days).filter(d=>d.w).length;body=`<p class="note">한 단어를 적은 날 ${w}일 · 날짜를 누르면 그날 한 문장이 보여요.</p>`+body}
-  el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="wsh"><p class="mute">${p?esc(PLANS[p.type].name)+' · '+dot(p.start)+' 시작':'한 단어'}</p><h2 id="wsh">한 단어 모아보기</h2>
-  ${ps.length>1?`<div class="chips" role="group" aria-label="챌린지">${ps.map((q,i)=>`<button data-wsplan="${i}" aria-pressed="${i===wsPlan}">${esc(PLANS[q.type].name)} ${dot(q.start)}</button>`).join('')}</div>`:''}
+  el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="wsh"><p class="mute">${p?esc(PLANS[p.type].name)+' · '+fdate(p.start)+' 시작':'한 단어'}</p><h2 id="wsh">한 단어 모아보기</h2>
+  ${ps.length>1?`<div class="chips" role="group" aria-label="챌린지">${ps.map((q,i)=>`<button data-wsplan="${i}" aria-pressed="${i===wsPlan}">${esc(PLANS[q.type].name)} ${fdate(q.start)}</button>`).join('')}</div>`:''}
   ${p?`<div class="chips" role="group" aria-label="보기"><button id="wsgrp" aria-pressed="${wsMode==='group'}">주제별</button><button id="wsall" aria-pressed="${wsMode==='all'}">전체</button></div>`:''}
   ${body}<div class="btnrow"><button class="btn" id="wsclose">닫기</button></div></div>`;
-  el.hidden=false}
-function wordClose(){const el=document.getElementById('wordsheet');el.hidden=true;el.innerHTML=''}
-document.addEventListener('keydown',e=>{const el=document.getElementById('wordsheet');if(e.key==='Escape'&&el&&!el.hidden)wordClose()});
+  el.hidden=false;
+  if(fk&&fk.startsWith('[data-wsplan')){const i=ps.findIndex(q=>pKey(q)===wsKey);const b=el.querySelector('[data-wsplan="'+i+'"]');if(b)b.focus()}
+  else{const b=fk&&el.querySelector(fk);if(b)b.focus();else if(!was)(el.querySelector('#wsgrp')||el.querySelector('#wsclose')).focus()}}
+function wordClose(){const el=document.getElementById('wordsheet');el.hidden=true;el.innerHTML='';const b=(wsBack&&wsBack.isConnected?wsBack:null)||document.getElementById('wordsopen');wsBack=null;if(b&&b.isConnected)b.focus()}
+document.addEventListener('keydown',e=>{const el=document.getElementById('wordsheet');if(!el||el.hidden)return;
+  if(e.key==='Escape'){wordClose();return}
+  if(e.key==='Tab'){const f=[...el.querySelectorAll('button:not([disabled])')];if(!f.length)return;const a=f[0],z=f[f.length-1];
+    if(!el.contains(document.activeElement)){e.preventDefault();a.focus()}else if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
 document.addEventListener('click',e=>{const el=document.getElementById('wordsheet');
-  if(e.target.closest&&e.target.closest('#wordsopen')){wsPlan=-1;wsOpen='';wordSheet();return}
+  if(e.target.closest&&e.target.closest('#wordsopen')){wsBack=e.target.closest('#wordsopen');wsKey='';wsOpen='';wordSheet();return}
   if(!el||el.hidden)return;
   if(e.target===el||e.target.closest('#wsclose')){wordClose();return}
   const t=e.target.closest('button');if(!t||!el.contains(t))return;
   if(t.id==='wsgrp'||t.id==='wsall'){wsMode=t.id==='wsall'?'all':'group';wsOpen='';wordSheet();return}
-  if(t.dataset.wsplan){wsPlan=+t.dataset.wsplan;wsOpen='';wordSheet();return}
-  if(t.dataset.wsday){wsOpen=wsOpen===t.dataset.wsday?'':t.dataset.wsday;wordSheet();const b=el.querySelector('[data-wsday="'+t.dataset.wsday+'"]');if(b)b.focus()}});
+  if(t.dataset.wsplan){const q=(S.plans||[])[+t.dataset.wsplan];if(q)wsKey=pKey(q);wsOpen='';wordSheet();return}
+  if(t.dataset.wsday){wsOpen=wsOpen===t.dataset.wsday?'':t.dataset.wsday;wordSheet();const s=document.getElementById('wss');if(s&&s.scrollIntoView)s.scrollIntoView({block:'nearest'})}});
 function needSetup(){return !S.prof}
 
 const BADW=['씨발','시발','씨바','쉬발','슈발','시팔','씨팔','씹','ㅅㅂ','ㅆㅂ','ㅄ','병신','븅신','빙신','ㅂㅅ','좆','존나','졸라','ㅈㄴ','개새끼','개색기','개색히','개세끼','개쉐','지랄','ㅈㄹ','염병','썅','니애미','니미럴','느금','애미뒤','fuck','shit','bitch','asshole'];
