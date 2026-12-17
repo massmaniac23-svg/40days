@@ -1166,6 +1166,18 @@ document.addEventListener('change',async e=>{const t=e.target;if('nick' in t.dat
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='lb'){S.lb=+t.value;save();applyMode();return}if(t.dataset.f){L(view)[t.dataset.f]=t.value;save();const b=document.getElementById('dopost');if(b)b.disabled=!((L(view).w||L(view).s)&&S.nick)}
   });
 // ---- 로그인 · 서버 ----
+// 이 기기의 기록은 마지막으로 연결된 계정의 것. 다른 계정이 연결되면 앞 계정 기록은 따로 보관하고 새 계정 기록으로 바꾼다
+const OWN=KEY+'.uid',SETKEEP=['mode','font','tsz','cloud','lo','lc','lb','ink','snd'];
+function adopt(id){let own=null;try{own=localStorage.getItem(OWN)}catch(e){}
+  if(own&&own!==id){
+    try{localStorage.setItem(KEY+'.'+own,JSON.stringify(S))}catch(e){}
+    const keep={};for(const k of SETKEEP)if(S[k]!=null)keep[k]=S[k];
+    let mine=null;try{const r=localStorage.getItem(KEY+'.'+id);if(r)mine=JSON.parse(r)}catch(e){}
+    for(const k of Object.keys(S))delete S[k];Object.assign(S,blank(),mine||keep);
+    for(const k of Object.keys(pushed))delete pushed[k];
+    try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.removeItem(KEY+'.'+id)}catch(e){}
+  }
+  try{localStorage.setItem(OWN,id)}catch(e){}}
 const dayId=k=>'d'+k.replace(/-/g,'');
 const mineCol=()=>DB.collection('data/users/'+UID);
 function flush(){
@@ -1199,6 +1211,7 @@ function subscribe(){
     const db=await claude.use('db'),u=await claude.use('user');
     if(!db||!u){connDone(false);return}
     const id=await u.id();if(!id){connDone(false);return}
+    adopt(id);
     try{IS_OWNER=!!(await u.isOwner())}catch(e){}
     const snap=await db.collection('data/users/'+id).get();
     DB=db;UID=id;
