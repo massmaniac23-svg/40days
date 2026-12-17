@@ -432,7 +432,7 @@ const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const dot=s=>s.slice(5).replace('-','.');
-const today=ymd(new Date());
+let today=ymd(new Date());
 const len=p=>PLANS[p.type].parts.reduce((s,x)=>s+x[1],0);
 const endOf=p=>p.cut||ymd(add(parse(p.start),len(p)-1));
 const active=()=>S.plans.find(p=>p.start<=today&&endOf(p)>=today);
@@ -1248,6 +1248,9 @@ function subscribe(){
     },()=>{});
   }catch(e){DB=null;connDone(false)}
 })();
+// 자정이 지나면 오늘 날짜를 새로 잡는다. 오늘을 보고 있었으면 새 오늘로 넘어간다
+function rollDay(){const t=ymd(new Date());if(t===today)return;const follow=view===today;today=t;if(follow)view=t;remoteRender()}
+setInterval(rollDay,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});addEventListener('focus',rollDay);
 setTimeout(maybeSetup,900);
 setTimeout(()=>{if(CONN==='wait')connDone(false)},30000);
 (async()=>{try{if(window.claude&&claude.use){DL=await claude.use('downloads');if(DL)set_()}}catch(e){}})();
