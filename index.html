@@ -790,12 +790,22 @@ async function wipeAll(b){
   wipeLocal(r);
 }
 const WIPEFAIL='계정에 저장된 기록을 다 지우지 못했어요. 지우기를 마칠 때까지 기록을 계정에 올리지 않아요. 인터넷 연결을 확인하고 "기록 모두 지우기"를 다시 눌러 주세요. 지우지 않으려면 "지우기 취소"를 눌러 주세요.';
-function wipeLocal(r){
+// 지운 횟수(EP): 계정을 지울 때마다 서버의 data/users/<uid>/epoch 숫자를 하나 올린다.
+// 기기는 자기가 아는 숫자를 기억해 두고, 서버 숫자가 더 크면 다른 기기에서 지운 것이므로 이 기기 기록을 올리지 않고 지운다
+const EPK=()=>KEY+'.ep.'+UID;
+function epGet(){try{return +localStorage.getItem(EPK())||0}catch(e){return 0}}
+function epSet(n){try{localStorage.setItem(EPK(),String(n))}catch(e){}}
+function resetLocal(){
   WIPING=false;try{if(UID)localStorage.removeItem(WKEY())}catch(e){}
   const keep={mode:S.mode,font:S.font,tsz:S.tsz,cloud:S.cloud,lo:S.lo,lc:S.lc,lb:S.lb,ink:S.ink,snd:S.snd,ver:S.ver};
   for(const k of Object.keys(S))delete S[k];Object.assign(S,blank(),keep);
   for(const k of Object.keys(pushed))delete pushed[k];
   for(const k of Object.keys(SY))delete SY[k];sySave();
+  try{if(SKEY&&SKEY!==MEM)localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}
+}
+function epReset(n){resetLocal();epSet(n);remoteRender();note('bkmsg','다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.');toast('다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.')}
+function wipeLocal(r){
+  resetLocal();
   save();render();note('bkmsg',r==='ok'?'이 기기와 계정에 저장된 기록을 모두 지웠어요.':'이 기기의 기록을 지웠어요. 계정에 연결돼 있지 않아서 계정에 저장된 기록은 지우지 못했어요. 연결된 상태에서 한 번 더 지워 주세요.');
 }
 function wipeCancel(){if(WIPEBUSY)return;WIPING=false;try{localStorage.removeItem(WKEY())}catch(e){}for(const k of Object.keys(pushed))delete pushed[k];flush();pushPosts();pushReplies();claimNick();set_();note('bkmsg','지우기를 취소했어요. 이 기기의 기록을 계정에 다시 올렸어요.')}
@@ -1245,11 +1255,15 @@ function pushReplies(){if(!DB||WIPING)return;for(const v of ['adult','remnant'])
 // 서버 기록 지우기: 'ok' 다 지워짐 · 'local' 계정 연결 없음 · 'fail' 남은 것이 있음. 지운 뒤 다시 읽어서 확인한다
 const WIPECOLS=['posts_adult','posts_remnant','replies','replies_adult','replies_remnant','nicks'];
 async function wipeServer(){if(!DB)return 'local';clearTimeout(ftimer);
-  try{const c=mineCol();for(const d of (await c.get()).docs)await c.doc(d.id).delete().catch(()=>{});
+  try{const c=mineCol();let E=0;
+    for(const d of (await c.get()).docs){if(d.id==='epoch'){E=+(d.data()||{}).n||0;continue}await c.doc(d.id).delete().catch(()=>{})}
     for(const p of WIPECOLS)await DB.doc(p+'/'+UID).delete().catch(()=>{});
-    if((await c.get()).docs.length)return 'fail';
+    if((await c.get()).docs.some(d=>d.id!=='epoch'))return 'fail';
     for(const p of WIPECOLS)if((await DB.collection(p).get()).docs.some(d=>d.id===UID))return 'fail';
-    return 'ok'}catch(e){return 'fail'}}
+    // 다 지운 것을 확인한 다음에만 숫자를 올린다. 지우다 실패해 취소하면 다른 기기는 영향을 받지 않는다
+    const n=Math.max(E,epGet())+1;await c.doc('epoch').set({n});
+    const chk=(await c.get()).docs.find(d=>d.id==='epoch');if(!chk||+(chk.data()||{}).n!==n)return 'fail';
+    epSet(n);return 'ok'}catch(e){return 'fail'}}
 function remoteRender(){const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')){pendAll=true;return}render()}
 let pendAll=false;document.addEventListener('focusout',()=>{if(pendAll){pendAll=false;setTimeout(()=>{const a=document.activeElement;if(!a||(a.tagName!=='INPUT'&&a.tagName!=='TEXTAREA'))render();else pendAll=true},0)}});
 function paintWith(){const a=document.activeElement;if(a&&a.closest&&a.closest('#v-with')&&a.tagName==='INPUT'){pend=true;return}with_()}
@@ -1275,6 +1289,8 @@ function subscribe(){
     const snap=await db.collection('data/users/'+id).get();
     DB=db;UID=id;syLoad(id);
     try{WIPING=!!localStorage.getItem(WKEY())}catch(e){}
+    {const ed=snap.docs.find(d=>d.id==='epoch'),E=ed?+(ed.data()||{}).n||0:0;
+     if(E>epGet()){const had=Object.keys(S.log||{}).length||(S.plans||[]).length;resetLocal();epSet(E);if(had)setTimeout(()=>{note('bkmsg','다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.');toast('다른 기기에서 기록을 모두 지워서 이 기기의 기록도 지웠어요.')},300)}}
     if(snap.docs.length){
       const auth0=!(snap.metadata&&(snap.metadata.fromCache||snap.metadata.hasPendingWrites));
       for(const d of snap.docs){const v=Object.assign({},d.data());
@@ -1291,6 +1307,7 @@ function subscribe(){
     mineCol().onSnapshot(q=>{let ch=false,more=false;
       // 기기에 임시로 남은 값이나 아직 서버가 확정하지 않은 값이 섞인 알림은 무시한다(확정된 알림이 다시 온다)
       if(q.metadata&&(q.metadata.fromCache||q.metadata.hasPendingWrites))return;
+      {const ed=q.docs.find(d=>d.id==='epoch'),E=ed?+(ed.data()||{}).n||0:0;if(E>epGet()){if(WIPEBUSY)return;epReset(E)}}
       for(const d of q.docs){const v=Object.assign({},d.data());
         // 비교 기준은 서버가 확인해 준 값(SY)만 쓴다. 보내고 아직 확인 안 된 값(pushed)은 기준으로 쓰지 않는다
         if(d.id==='state'){const st=stJ(v);if(st===pushed.state)SY.state=st;else{applyState(merge3(jp(SY.state)||jp(stJ({})),jp(stJ(S)),jp(st)));SY.state=st;if(stJ(S)===st)pushed.state=st;else more=true;ch=true}}
