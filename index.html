@@ -1229,8 +1229,8 @@ const stJ=o=>JSON.stringify({plans:o.plans||[],nick:o.nick||'',ver:o.ver||'adult
 function flush(){
   if(!DB||WIPING)return;
   const st=stJ(S);
-  if(pushed.state!==st){pushed.state=st;mineCol().doc('state').set(JSON.parse(st)).then(()=>{SY.state=st;sySave()}).catch(()=>{pushed.state=''})}
-  for(const k of Object.keys(S.log)){const j=JSON.stringify(S.log[k]);if(pushed[k]!==j){pushed[k]=j;mineCol().doc(dayId(k)).set(Object.assign({date:k},S.log[k])).then(()=>{SY[k]=j;sySave()}).catch(()=>{pushed[k]=''})}}
+  if(pushed.state!==st){pushed.state=st;mineCol().doc('state').set(JSON.parse(st)).then(()=>{if(pushed.state===st){SY.state=st;sySave()}}).catch(()=>{pushed.state=''})}
+  for(const k of Object.keys(S.log)){const j=JSON.stringify(S.log[k]);if(pushed[k]!==j){pushed[k]=j;mineCol().doc(dayId(k)).set(Object.assign({date:k},S.log[k])).then(()=>{if(pushed[k]===j){SY[k]=j;sySave()}}).catch(()=>{pushed[k]=''})}}
 }
 function pushPosts(){
   if(!DB||WIPING)return;
@@ -1290,8 +1290,9 @@ function subscribe(){
     if(WIPING)wipeServer().then(r=>{if(r==='ok')wipeLocal('ok');else{set_();note('bkmsg',WIPEFAIL)}});
     mineCol().onSnapshot(q=>{let ch=false,more=false;
       for(const d of q.docs){const v=Object.assign({},d.data());
-        if(d.id==='state'){const st=stJ(v);if(st!==pushed.state){const base=jp(pushed.state)||jp(SY.state);applyState(base?merge3(base,jp(stJ(S)),jp(st)):jp(st));pushed.state=st;SY.state=st;if(stJ(S)!==st)more=true;ch=true}}
-        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v);if(j!==pushed[k]){const base=jp(pushed[k])||jp(SY[k])||{};S.log[k]=S.log[k]?merge3(base,S.log[k],v):v;pushed[k]=j;SY[k]=j;if(JSON.stringify(S.log[k])!==j)more=true;ch=true}}}
+        // 비교 기준은 서버가 확인해 준 값(SY)만 쓴다. 보내고 아직 확인 안 된 값(pushed)은 기준으로 쓰지 않는다
+        if(d.id==='state'){const st=stJ(v);if(st===pushed.state)SY.state=st;else{const base=jp(SY.state);applyState(base?merge3(base,jp(stJ(S)),jp(st)):jp(st));SY.state=st;if(stJ(S)===st)pushed.state=st;else more=true;ch=true}}
+        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v);if(j===pushed[k])SY[k]=j;else{const base=jp(SY[k])||{};S.log[k]=S.log[k]?merge3(base,S.log[k],v):v;SY[k]=j;if(JSON.stringify(S.log[k])===j)pushed[k]=j;else more=true;ch=true}}}
       {const wd=q.docs.find(d=>d.id==='wiped'),wat=wd&&(wd.data()||{}).at;if(wat&&!WIPING&&S.wipeSeen!==wat){dropLocal(wat);ch=true;more=false}}
       {const ids=new Set(q.docs.map(d=>d.id));for(const k of Object.keys(S.log))if(!ids.has(dayId(k))&&SY[k]!=null&&pushed[k]===SY[k]&&JSON.stringify(S.log[k])===SY[k]){delete S.log[k];delete SY[k];delete pushed[k];ch=true}}
       if(more)save();
