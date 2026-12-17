@@ -1195,6 +1195,10 @@ const mineCol=()=>DB.collection('data/users/'+UID);
 let SY={};
 function syLoad(id){try{SY=JSON.parse(localStorage.getItem(KEY+'.sync.'+id)||'{}')||{}}catch(e){SY={}}}
 function sySave(){if(UID)try{localStorage.setItem(KEY+'.sync.'+UID,JSON.stringify(SY))}catch(e){}}
+// 세 갈래 합치기: 마지막으로 서버와 맞췄던 값(base)에서 이 기기가 바꾼 칸은 이 기기 값을, 안 바꾼 칸은 서버 값을 쓴다
+function merge3(base,loc,rem){base=base||{};loc=loc||{};rem=rem||{};const o={};for(const f of new Set([...Object.keys(base),...Object.keys(loc),...Object.keys(rem)])){const v=JSON.stringify(loc[f])===JSON.stringify(base[f])?rem[f]:loc[f];if(v!==undefined)o[f]=v}return o}
+const jp=s=>{try{return s?JSON.parse(s):null}catch(e){return null}};
+function applyState(m){if(m.prof)S.prof=m.prof;if(m.ppl)S.ppl=m.ppl;if(m.nickAt)S.nickAt=m.nickAt;S.plans=m.plans||[];S.nick=m.nick||S.nick;S.ver=m.ver||S.ver;S.posts=m.posts||[];S.replies=m.replies||[]}
 const stJ=o=>JSON.stringify({plans:o.plans||[],nick:o.nick||'',ver:o.ver||'adult',posts:o.posts||[],replies:o.replies||[],prof:o.prof||null,ppl:o.ppl||[],nickAt:o.nickAt||0});
 function flush(){
   if(!DB)return;
@@ -1240,20 +1244,18 @@ function subscribe(){
     DB=db;UID=id;syLoad(id);
     if(snap.docs.length){
       for(const d of snap.docs){const v=Object.assign({},d.data());
-        if(d.id==='state'){const st=stJ(v),loc=stJ(S),dirty=SY.state!=null&&loc!==SY.state&&loc!==st;
-          if(!dirty){if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];SY.state=st}
-          pushed.state=st}
-        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=S.log[k]?JSON.stringify(S.log[k]):null,dirty=loc!=null&&SY[k]!=null&&loc!==SY[k]&&loc!==j;
-          if(!dirty){S.log[k]=v;SY[k]=j}pushed[k]=j}}
+        if(d.id==='state'){const st=stJ(v),base=jp(SY.state);applyState(base?merge3(base,jp(stJ(S)),jp(st)):jp(st));SY.state=st;pushed.state=st}
+        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),base=jp(SY[k]);S.log[k]=S.log[k]&&base?merge3(base,S.log[k],v):v;SY[k]=j;pushed[k]=j}}
       sySave();
       try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}
       flush();
     }else if(!(snap.metadata&&snap.metadata.fromCache)){flush();pushPosts()}
     subscribe();render();connDone(true);maybeSetup();offerMerge();
-    mineCol().onSnapshot(q=>{let ch=false;
+    mineCol().onSnapshot(q=>{let ch=false,more=false;
       for(const d of q.docs){const v=Object.assign({},d.data());
-        if(d.id==='state'){const st=JSON.stringify({plans:v.plans||[],nick:v.nick||'',ver:v.ver||'adult',posts:v.posts||[],replies:v.replies||[],prof:v.prof||null,ppl:v.ppl||[],nickAt:v.nickAt||0});if(st!==pushed.state){pushed.state=st;SY.state=st;if(v.prof)S.prof=v.prof;if(v.ppl)S.ppl=v.ppl;if(v.nickAt)S.nickAt=v.nickAt;S.plans=v.plans||[];S.nick=v.nick||S.nick;S.ver=v.ver||S.ver;S.posts=v.posts||[];S.replies=v.replies||[];ch=true}}
-        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v),loc=JSON.stringify(S.log[k]||{});if(j!==pushed[k]&&(loc===(pushed[k]||'{}')||!S.log[k])){S.log[k]=v;pushed[k]=j;SY[k]=j;ch=true}}}
+        if(d.id==='state'){const st=stJ(v);if(st!==pushed.state){const base=jp(pushed.state)||jp(SY.state);applyState(base?merge3(base,jp(stJ(S)),jp(st)):jp(st));pushed.state=st;SY.state=st;if(stJ(S)!==st)more=true;ch=true}}
+        else if(v.date){const k=v.date;delete v.date;const j=JSON.stringify(v);if(j!==pushed[k]){const base=jp(pushed[k])||jp(SY[k])||{};S.log[k]=S.log[k]?merge3(base,S.log[k],v):v;pushed[k]=j;SY[k]=j;if(JSON.stringify(S.log[k])!==j)more=true;ch=true}}}
+      if(more)save();
       if(ch){sySave();try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}remoteRender()}
     },()=>{});
   }catch(e){DB=null;connDone(false)}
