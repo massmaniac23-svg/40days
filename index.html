@@ -18,6 +18,8 @@ body,input,textarea,button{word-break:keep-all;overflow-wrap:break-word;line-bre
 p,li,dd,blockquote,.note,.policy{text-wrap:pretty}
 h1,h2,h3,h4,summary,label,.g-t,.g-k,.sd,.slotcard,.word,.preview p,button,.tog,th,td{text-wrap:balance}
 html{scroll-padding-top:72px;background:var(--bg);overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
+:root[data-mode=lamp]{background:#242220}
+html{overscroll-behavior-y:none}
 body{margin:0;background-color:var(--bg);background-image:var(--spk,none),var(--grain);background-size:300px,220px;color:var(--ink);font:400 16px/1.85 var(--serif);overflow-x:hidden;overflow-x:clip;position:relative;overscroll-behavior-x:none;-webkit-font-smoothing:antialiased;transition:background-color .5s,color .5s}
 :root[data-mode=lamp] body{background-image:var(--spk,none),var(--grain),radial-gradient(ellipse 60% 38% at 50% 38%,rgba(var(--lc),.1),transparent 100%),radial-gradient(ellipse 90% 75% at 50% 40%,transparent 35%,rgba(0,0,0,.4) 100%);background-size:300px,220px,100% 100%,100% 100%;background-attachment:scroll,scroll,scroll,fixed}
 .glow{display:none;position:fixed;left:0;right:0;top:0;bottom:calc(53px + env(safe-area-inset-bottom));z-index:0;pointer-events:none;opacity:var(--lb);
@@ -1419,7 +1421,7 @@ function subscribe(){
 let rollWait=false;
 function rollDay(){const t=ymd(new Date());if(t===today)return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')&&a.closest('#v-today')){rollWait=true;return}rollWait=false;const follow=view===today;today=t;if(follow)view=t;remoteRender()}
 document.addEventListener('focusout',()=>{if(rollWait)setTimeout(rollDay,0)});
-setInterval(rollDay,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});addEventListener('focus',rollDay);
+document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))window.scrollTo(window.scrollX,window.scrollY)},80));setInterval(rollDay,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)rollDay()});addEventListener('focus',rollDay);
 setTimeout(()=>{if(CONN==='wait')connDone(false)},8000);
 (async()=>{try{if(window.claude&&claude.use){DL=await claude.use('downloads');if(DL&&SKEY)set_()}}catch(e){}})();
 // 누구인지 확인되기 전에는 기록 화면 대신 불러오는 중 표시
