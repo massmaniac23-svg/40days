@@ -1,18 +1,41 @@
 rules_version = '2';
 // 40일 웹 버전 보안 규칙
 // - 묵상 기록(data/users/<내 uid>/...)은 본인만 읽고 쓴다.
-// - 나눔·댓글·닉네임은 로그인한 사람만 읽고, 자기 문서(<내 uid>)만 쓴다.
+// - 나눔·댓글·닉네임은 초대 코드를 넣은 사람(members/<uid>)만 읽고, 자기 문서만 쓴다.
+// - 운영자가 blocked/<uid> 문서를 만들면 그 사람은 나눔을 보거나 쓸 수 없고, 코드로 다시 들어올 수도 없다.
+// - 초대 코드는 config/invite 문서의 code 칸에 둔다. 이 문서는 앱에서 읽을 수 없다(Firebase 화면에서만 바꾼다).
 service cloud.firestore {
   match /databases/{database}/documents {
     function me(uid) { return request.auth != null && request.auth.uid == uid; }
+    function blocked() { return exists(/databases/$(database)/documents/blocked/$(request.auth.uid)); }
+    function member() { return request.auth != null && exists(/databases/$(database)/documents/members/$(request.auth.uid)) && !blocked(); }
     function shared(col) { return col in ['posts_adult', 'posts_remnant', 'replies', 'replies_adult', 'replies_remnant', 'nicks']; }
+    function nickOk(n) { return n is string && n.size() <= 16; }
+    function valid(col, d) {
+      return col == 'nicks'
+        ? d.keys().hasOnly(['n', 'at']) && nickOk(d.n)
+        : d.keys().hasOnly(['nick', 'items']) && nickOk(d.nick) && d.items is list && d.items.size() <= 400;
+    }
 
     match /data/users/{uid}/{docId} {
       allow read, write: if me(uid);
     }
+    match /config/{docId} {
+      allow read, write: if false;
+    }
+    match /blocked/{uid} {
+      allow get: if me(uid);
+    }
+    match /members/{uid} {
+      allow get: if me(uid);
+      allow create, update: if me(uid) && !blocked()
+        && request.resource.data.code == get(/databases/$(database)/documents/config/invite).data.code;
+      allow delete: if me(uid);
+    }
     match /{col}/{uid} {
-      allow read: if request.auth != null && shared(col);
-      allow write: if me(uid) && shared(col);
+      allow read: if shared(col) && member();
+      allow create, update: if shared(col) && me(uid) && member() && valid(col, request.resource.data);
+      allow delete: if shared(col) && me(uid);
     }
   }
 }

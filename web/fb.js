@@ -11,7 +11,7 @@
   if(auth)auth.getRedirectResult().catch(function(e){window.__loginErr=e&&e.code});
   function wrap(s){return {docs:s.docs.map(function(d){return {id:d.id,data:function(){return d.data()}}}),
     metadata:{fromCache:s.metadata.fromCache,hasPendingWrites:s.metadata.hasPendingWrites}}}
-  function doc(p){var r=fs.doc(p);return {set:function(v){return r.set(v)},delete:function(){return r.delete()}}}
+  function doc(p){var r=fs.doc(p);return {set:function(v){return r.set(v)},delete:function(){return r.delete()},get:function(){return r.get().then(function(d){return {exists:d.exists,data:function(){return d.data()}}})}}}
   function col(p){var c=fs.collection(p);return {
     get:function(){return c.get().then(wrap)},
     onSnapshot:function(cb,er){return c.onSnapshot({includeMetadataChanges:true},function(s){cb(wrap(s))},er||function(){})},
