@@ -649,7 +649,7 @@ function with_(){
 }
 function set_(){
   const p=active(),grp=(t,a,s)=>`<details class="ac"><summary>${t}</summary>${s?`<p class="note">${s}</p>`:''}<ol class="plain">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`;
-  document.getElementById('v-set').innerHTML=`<h1>안내</h1>
+  document.getElementById('v-set').innerHTML=`<h1>안내</h1>${HOST==='web'?webAcct():''}
   <blockquote>여호와의 친밀하심이 그를 경외하는 자들에게 있음이여 그의 언약을 그들에게 보이시리로다<br><span class="mute">시편 25:14</span></blockquote>
   <h2>이렇게 해요</h2>
   <ol class="plain">
@@ -681,7 +681,7 @@ function set_(){
   <button class="tog" data-opt="ink" aria-pressed="${!!S.ink}">잉크로 찍은 듯한 글씨</button>
   <button class="tog" data-opt="snd" aria-pressed="${!!S.snd}">쓸 때 타자 소리</button>
   <h2>사용 방법</h2><p><button class="btn ghost" id="guideagain">사용 방법 다시 보기</button></p>
-  <h2>내 계정</h2>${nickBox()}<p class="mute">${HOST==='artifact'?(DB?'Claude 계정으로 연결돼 있어요. 여러 기기에서 같은 기록이 이어져요.':CONN==='none'?'Claude 계정에 연결하지 못했어요. 지금은 이 기기에만 저장돼요. Claude 앱이나 claude.ai에 로그인한 상태로 열어 주세요.':'Claude 계정에 연결하는 중이에요…'):(DB?'로그인돼 있어요. 여러 기기에서 같은 기록이 이어져요.':'이 기기에만 저장되고 있어요. 로그인하면 여러 기기에서 이어져요.')}</p>${HOST==='web'?(DB?'<p style="margin-top:10px"><button class="btn ghost" id="logout">로그아웃</button></p>':'<p style="margin-top:10px"><span class="logins"><button class="google" data-login="google">Google 계정으로 로그인</button></span></p>'):''}<p style="margin-top:10px"><button class="btn ghost" id="suagain">계정 설정 다시 보기</button></p>
+  <h2>내 계정</h2>${nickBox()}<p class="mute">${HOST==='artifact'?(DB?'Claude 계정으로 연결돼 있어요. 여러 기기에서 같은 기록이 이어져요.':CONN==='none'?'Claude 계정에 연결하지 못했어요. 지금은 이 기기에만 저장돼요. Claude 앱이나 claude.ai에 로그인한 상태로 열어 주세요.':'Claude 계정에 연결하는 중이에요…'):(DB?'로그인돼 있어요. 여러 기기에서 같은 기록이 이어져요.':'이 기기에만 저장되고 있어요. 로그인하면 여러 기기에서 이어져요.')}</p><p style="margin-top:10px"><button class="btn ghost" id="suagain">계정 설정 다시 보기</button></p>
   <h2>버전</h2><div class="chips">${Object.entries(VER).map(([k,v])=>`<button data-ver="${k}" aria-pressed="${(S.ver||'adult')===k}">${v}용</button>`).join('')}</div>
   <p class="note">버전을 바꿔도 기록은 그대로예요. 렘넌트(어린이)용은 3집중 문구가 바뀌고, 원문 용어에 뜻풀이가 붙고, 나눔 공간이 따로예요.</p>
   <h2>기록 보관 · 옮기기</h2><p class="mute">휴대폰을 바꾸거나 나중에 스토어 앱으로 옮길 때, 기록 파일을 불러오면 기록과 설정이 그대로 이어져요. 앱 없이 읽어 보려면 "읽기용으로 저장"을 눌러 주세요.</p>
@@ -1018,6 +1018,11 @@ document.addEventListener('click',e=>{const el=document.getElementById('wordshee
   if(t.dataset.wsplan){const q=(S.plans||[])[+t.dataset.wsplan];if(q)wsKey=pKey(q);wsOpen='';wordSheet();return}
   if(t.dataset.wsday){wsOpen=wsOpen===t.dataset.wsday?'':t.dataset.wsday;wordSheet();const s=document.getElementById('wss');if(s&&s.scrollIntoView)s.scrollIntoView({block:'nearest'})}});
 function needSetup(){return !S.prof}
+// 웹 버전 계정 칸: 누구로 로그인했는지 보여 주고, 로그아웃·다른 계정으로 바꾸기
+function webAcct(){const u=window.fbUser;
+  return `<div class="pcard" style="padding-top:12px"><p class="mute" style="margin:0">계정</p>`+(u
+    ?`<p style="margin:4px 0 10px">${esc(u.email||'Google 계정')}로 로그인돼 있어요.</p><div class="btnrow" style="margin-top:0"><button class="btn ghost" data-login="google">다른 계정으로 바꾸기</button><button class="btn ghost" id="logout">로그아웃</button></div>`
+    :`<p style="margin:4px 0 10px">로그인하지 않았어요. 기록이 이 기기에만 저장돼요.</p><span class="logins"><button class="google" data-login="google">Google 계정으로 로그인</button></span>`)+`</div>`}
 // 가이드를 봤다는 표시는 기기에 한 번만 둔다(로그인 전·후, 계정이 바뀌어도 다시 뜨지 않게)
 // 값: '1' 다시 보지 않기 · 'until:<시각>' 그 시각까지 보지 않기
 const GKEY=KEY+'.guided';

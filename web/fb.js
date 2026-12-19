@@ -7,7 +7,7 @@
   if(ok){try{firebase.initializeApp(cfg)}catch(e){ok=false}}
   var auth=ok?firebase.auth():null,fs=ok?firebase.firestore():null;
   var first=true,authReady=new Promise(function(res){if(!auth)return res(null);
-    auth.onAuthStateChanged(function(u){if(first){first=false;res(u);return}location.reload()})});
+    auth.onAuthStateChanged(function(u){if(first){first=false;window.fbUser=u?{email:u.email||''}:null;res(u);return}location.reload()})});
   if(auth)auth.getRedirectResult().catch(function(e){window.__loginErr=e&&e.code});
   function wrap(s){return {docs:s.docs.map(function(d){return {id:d.id,data:function(){return d.data()}}}),
     metadata:{fromCache:s.metadata.fromCache,hasPendingWrites:s.metadata.hasPendingWrites}}}
@@ -26,7 +26,7 @@
   function say(m){var n=document.createElement('p');n.className='mtoast';n.textContent=m;document.body.appendChild(n);setTimeout(function(){n.remove()},3500)}
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-login="google"],#logout');if(!t)return;
     if(!auth){say('로그인 기능을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');return}
-    if(t.id==='logout'){auth.signOut();return}
+    if(t.id==='logout'){if(confirm('로그아웃할까요? 기록은 계정에 남아 있어서 다시 로그인하면 그대로 보여요.'))auth.signOut();return}
     var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
     auth.signInWithPopup(p).catch(function(err){var c=err&&err.code||'';
       if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment')return auth.signInWithRedirect(p);
