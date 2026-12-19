@@ -1018,6 +1018,12 @@ document.addEventListener('click',e=>{const el=document.getElementById('wordshee
   if(t.dataset.wsplan){const q=(S.plans||[])[+t.dataset.wsplan];if(q)wsKey=pKey(q);wsOpen='';wordSheet();return}
   if(t.dataset.wsday){wsOpen=wsOpen===t.dataset.wsday?'':t.dataset.wsday;wordSheet();const s=document.getElementById('wss');if(s&&s.scrollIntoView)s.scrollIntoView({block:'nearest'})}});
 function needSetup(){return !S.prof}
+// 가이드를 봤다는 표시는 기기에 한 번만 둔다(로그인 전·후, 계정이 바뀌어도 다시 뜨지 않게)
+// 값: '1' 다시 보지 않기 · 'until:<시각>' 그 시각까지 보지 않기
+const GKEY=KEY+'.guided';
+function guideSeen(){try{const v=localStorage.getItem(GKEY)||'';if(!v)return !!S.guided;return v==='1'||(v.startsWith('until:')&&Date.now()<+v.slice(6))}catch(e){return !!S.guided}}
+function guideMark(){S.guided=1;try{localStorage.setItem(GKEY,'1')}catch(e){}}
+function guideSnooze(days){try{localStorage.setItem(GKEY,'until:'+(Date.now()+days*864e5))}catch(e){}}
 
 const BADW=['씨발','시발','씨바','쉬발','슈발','시팔','씨팔','씹','ㅅㅂ','ㅆㅂ','ㅄ','병신','븅신','빙신','ㅂㅅ','좆','존나','졸라','ㅈㄴ','개새끼','개색기','개색히','개세끼','개쉐','지랄','ㅈㄹ','염병','썅','니애미','니미럴','느금','애미뒤','fuck','shit','bitch','asshole'];
 const BADN=BADW.concat(['미친','미췬','ㅁㅊ','새끼','섀끼','보지','자지','섹스','sex','porn','창녀','걸레','등신','닥쳐','꺼져','애미','애비','또라이','돌아이','찐따','변태','야동','성기','ㅗ']);
@@ -1039,7 +1045,7 @@ async function nickTaken(n){if(!DB)return null;const k=nkey(n);
   return Promise.race([all,new Promise(res=>setTimeout(()=>res(null),5000))])}
 function claimNick(){if(DB&&!WIPING&&S.nick)DB.doc('nicks/'+UID).set({n:S.nick,at:Date.now()}).catch(()=>{})}
 function setupOpen(step){
-  const el=document.getElementById('setup');if(!el)return;if(step==null)step=S.guided?1:0;el.dataset.step=step;
+  const el=document.getElementById('setup');if(!el)return;if(step==null)step=guideSeen()?1:0;el.dataset.step=step;
   if(step===0){el.innerHTML=guideHTML();el.hidden=false;gIdx=0;guidePaint(0);tourPaint();return}
   if(step===1){
     const row=(t,d,tag,off)=>`<div class="surow"><span><b>${t}</b><small>${d}</small></span><span class="sutag${off?' off':''}">${tag}</span></div>`;
@@ -1079,6 +1085,7 @@ const GICO={word:'<path d="M5 19V6.5A1.5 1.5 0 0 1 6.5 5H17v14H6.5A1.5 1.5 0 0 0
 function guideHTML(){const n=GUIDE.length,re=!needSetup();
   return `<div class="sheet-in guide" role="dialog" aria-modal="true" aria-label="사용 방법"><div class="gtrack" id="gtrack">${GUIDE.map((g,i)=>`<section class="gslide" aria-roledescription="slide" aria-label="${i+1} / ${n}"><p class="gnum">${i+1} / ${n}</p><div class="gico" aria-hidden="true"><svg viewBox="0 0 24 24">${GICO[g[0]]}</svg></div><h2>${g[1]}</h2><p>${g[2]}</p></section>`).join('')}</div>
   <div class="gdots" id="gdots" aria-hidden="true">${GUIDE.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>
+  ${re?'':'<p style="display:flex;justify-content:center;gap:18px;margin:6px 0 0"><button class="lnk" id="gweek">일주일 동안 보지 않기</button><button class="lnk" id="gnever">다시 보지 않기</button></p>'}
   <div class="btnrow"><button class="lnk" id="${re?'gclose':'gtour'}">${re?'닫기':'먼저 둘러보기'}</button><span style="display:flex;gap:8px"><button class="btn ghost" id="gprev" hidden>이전</button><button class="btn" id="gnext">다음</button></span></div></div>`}
 let gIdx=0;
 function guidePaint(i){const n=GUIDE.length,re=!needSetup();gIdx=i;const d=document.getElementById('gdots');if(d)[...d.children].forEach((x,k)=>x.className=k===i?'on':'');
@@ -1086,12 +1093,14 @@ function guidePaint(i){const n=GUIDE.length,re=!needSetup();gIdx=i;const d=docum
 function guideGo(i){const t=document.getElementById('gtrack');if(!t)return;i=Math.max(0,Math.min(GUIDE.length-1,i));t.scrollTo({left:i*t.clientWidth,behavior:'smooth'});guidePaint(i)}
 document.addEventListener('scroll',e=>{const t=e.target;if(!t||t.id!=='gtrack')return;const i=Math.round(t.scrollLeft/Math.max(1,t.clientWidth));if(i!==gIdx)guidePaint(i)},true);
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
-  if(t.id==='gnext'){if(gIdx<GUIDE.length-1){guideGo(gIdx+1);return}S.guided=1;save();if(needSetup())setupOpen(1);else setupHide();return}
+  if(t.id==='gweek'){guideSnooze(7);if(needSetup())setupOpen(1);else setupHide();return}
+  if(t.id==='gnever'){guideMark();save();if(needSetup())setupOpen(1);else setupHide();return}
+  if(t.id==='gnext'){if(gIdx<GUIDE.length-1){guideGo(gIdx+1);return}guideMark();save();if(needSetup())setupOpen(1);else setupHide();return}
   if(t.id==='gprev'){guideGo(gIdx-1);return}
-  if(t.id==='gtour'||t.id==='sutour'){S.guided=1;save();setupHide();return}
-  if(t.id==='gclose'){S.guided=1;save();setupHide();return}
+  if(t.id==='gtour'||t.id==='sutour'){guideMark();save();setupHide();return}
+  if(t.id==='gclose'){guideMark();save();setupHide();return}
   if(t.id==='guideagain'){setupOpen(0);return}
-  if(t.id==='tourstart'){setupOpen(S.guided?1:0);return}
+  if(t.id==='tourstart'){setupOpen(guideSeen()?1:0);return}
   if(t.id==='suretry'){location.reload();return}});
 document.addEventListener('keydown',e=>{const el=document.getElementById('setup');if(!el||el.hidden||el.dataset.step!=='0')return;if(e.key==='ArrowRight')guideGo(gIdx+1);if(e.key==='ArrowLeft')guideGo(gIdx-1)});
 function setupHide(){const el=document.getElementById('setup');if(el){el.hidden=true;el.innerHTML='';el.dataset.step=''}tourPaint()}
@@ -1099,7 +1108,7 @@ function tourPaint(){const b=document.getElementById('tourbar');if(!b)return;con
 const CLOUDS={gdrive:'Google 드라이브',dropbox:'Dropbox',onedrive:'OneDrive',none:'안 함'};
 function setupClose(){const el=document.getElementById('setup');const n=el.querySelector('#sunk');if(n){const nv=n.value.trim();if(nv!==S.nick&&S.nick&&S.prof)S.nickAt=Date.now();S.nick=nv;}
   const v=el.querySelector('[data-suver][aria-pressed=true]');if(v)S.ver=v.dataset.suver;
-  S.prof={at:new Date().toISOString()};S.guided=1;el.hidden=true;el.innerHTML='';el.dataset.step='';tourPaint();save();try{flush()}catch(e){}claimNick();if(typeof subscribe==='function')subscribe();render()}
+  S.prof={at:new Date().toISOString()};guideMark();el.hidden=true;el.innerHTML='';el.dataset.step='';tourPaint();save();try{flush()}catch(e){}claimNick();if(typeof subscribe==='function')subscribe();render()}
 let suTimer=0;
 document.addEventListener('input',e=>{const t=e.target;if(t.id!=='sunk'&&t.id!=='nkedit'&&!('nick' in t.dataset))return;clearTimeout(suTimer);const v=t.value;if(!v.trim()){nkMsg(t,'',false);return}
   if(t.dataset&&('nick' in t.dataset||t.id==='nkedit')&&v.trim()===S.nick){nkMsg(t,'',true);return}
@@ -1206,7 +1215,7 @@ document.addEventListener('click',e=>{const el=document.getElementById('daypick'
 let setupChecked=false;function maybeSetup(){if(setupChecked||!SKEY)return;setupChecked=true;if(needSetup())setupOpen();else tourPaint()}
 function connDone(ok){CONN=ok?'ok':'none';if(!ok&&!SKEY)openDevice();const el=document.getElementById('setup');
   if(el&&!el.hidden&&el.dataset.step==='1')setupOpen(1);
-  if(ok&&!needSetup()&&el&&!el.hidden&&el.dataset.step==='0'&&!S.guided)setupHide();
+  if(ok&&!needSetup()&&el&&!el.hidden&&el.dataset.step==='0'&&!guideSeen())setupHide();
   if(document.getElementById('v-set'))set_()}
 const BRK_SKIP=new Set(['INPUT','TEXTAREA','BUTTON','SCRIPT','STYLE','SELECT','OPTION','CODE']);
 function brk(root){if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{let p=n.parentNode;while(p&&p!==root){if(BRK_SKIP.has(p.tagName)||(p.classList&&p.classList.contains('nobrk')))return NodeFilter.FILTER_REJECT;p=p.parentNode}return /[.,!?]\s+\S/.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP}}),list=[];
