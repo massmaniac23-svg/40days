@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>40일 운영자 설정</title>
+<style>
+body{margin:0;background:#151413;color:#eee8dc;font:16px/1.65 -apple-system,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 18px 60px}
+h1{font-size:22px;margin:4px 0 4px}h2{font-size:18px;margin:30px 0 8px;color:#f2c46d}
+.step{background:#211f1d;border-radius:14px;padding:14px 16px;margin:10px 0}
+ol{padding-left:22px;margin:6px 0}li{margin:6px 0}
+b.k{background:#33302c;border-radius:6px;padding:1px 7px;font-weight:600;color:#fff;font-family:ui-monospace,Menlo,monospace}
+a.btn,button{display:block;width:100%;box-sizing:border-box;text-align:center;background:#f2c46d;color:#1a1815;border:0;border-radius:12px;padding:13px;font:600 16px system-ui;text-decoration:none;margin:10px 0}
+button.sub{background:#33302c;color:#eee8dc}
+pre{background:#0d0c0b;border-radius:10px;padding:10px;font-size:11px;max-height:180px;overflow:auto;white-space:pre-wrap}
+.mute{color:#a39b8e;font-size:14px}.warn{color:#ffb4a0}
+</style></head><body><main>
+<h1>40일 운영자 설정</h1>
+<p class="mute">이 순서대로 한 번만 하면 돼요. 휴대폰에서 해도 돼요. 이 페이지 주소: massmaniac23-svg.github.io/40days/setup.html</p>
+
+<h2>1단계 · 보안 규칙 바꾸기</h2>
+<div class="step"><ol>
+<li>아래 <b>규칙 복사하기</b> 버튼을 눌러요. "복사됐어요"가 나오면 돼요.</li>
+<li><b>규칙 화면 열기</b> 버튼을 눌러요. (Firebase → 왼쪽 메뉴 <b class="k">빌드</b> → <b class="k">Firestore Database</b> → 위쪽 탭 <b class="k">규칙</b>)</li>
+<li>편집 칸 안을 길게 눌러 <b>전체 선택</b> → 지우기.</li>
+<li>길게 눌러 <b>붙여넣기</b>.</li>
+<li>위쪽 <b class="k">게시</b> 버튼을 눌러요. 빨간 오류가 없으면 끝.</li>
+</ol>
+<button id="cp">규칙 복사하기</button>
+<a class="btn" href="https://console.firebase.google.com/project/days-943a3/firestore/rules" target="_blank" rel="noopener">규칙 화면 열기</a>
+<p class="mute">붙여 넣은 글이 <b class="k">rules_version = '2';</b> 로 시작하고 마지막이 <b class="k">}</b> 로 끝나야 해요.</p>
+<details><summary class="mute">복사할 규칙 내용 보기</summary><pre id="rules">__RULES__</pre></details>
+</div>
+
+<h2>2단계 · 초대 코드 정하기</h2>
+<div class="step"><ol>
+<li><b>데이터 화면 열기</b> 버튼을 눌러요. (Firestore Database → 탭 <b class="k">데이터</b>)</li>
+<li><b class="k">+ 컬렉션 시작</b>을 눌러요.</li>
+<li>컬렉션 ID: <b class="k">config</b> → 다음</li>
+<li>문서 ID: <b class="k">invite</b> (자동 ID 누르지 말고 직접 입력)</li>
+<li>필드 이름: <b class="k">code</b> · 유형: <b class="k">string</b> · 값: 원하는 코드 (예: <b class="k">olive2026</b>)</li>
+<li><b class="k">저장</b>.</li>
+</ol>
+<a class="btn" href="https://console.firebase.google.com/project/days-943a3/firestore/databases/-default-/data" target="_blank" rel="noopener">데이터 화면 열기</a>
+<p class="mute">대문자·소문자를 구분해요. 코드를 바꾸고 싶으면 이 값만 고치면 돼요. 이미 들어온 사람은 그대로예요.</p>
+</div>
+
+<h2>3단계 · 나도 들어가기</h2>
+<div class="step"><ol>
+<li><b>40일 열기</b> → 로그인돼 있는지 확인 (안내 탭 맨 위에 이메일이 보여요).</li>
+<li>아래 <b class="k">나눔</b> 탭 → 초대 코드 칸에 코드 입력 → <b class="k">들어가기</b>.</li>
+<li>"나눔에 들어왔어요"가 뜨면 성공.</li>
+</ol>
+<a class="btn" href="./">40일 열기</a>
+<p class="mute">홈 화면 아이콘 앱이 예전 화면이면 완전히 껐다가 다시 열어요.</p>
+</div>
+
+<h2>필요할 때 · 사람 차단하기</h2>
+<div class="step"><ol>
+<li>데이터 화면에서 <b class="k">nicks</b> 컬렉션을 열어요.</li>
+<li>문서를 하나씩 눌러 <b class="k">n</b> 칸(닉네임)을 보고 그 사람을 찾아요.</li>
+<li>그 문서의 <b>ID</b>(긴 영문·숫자)를 복사해요.</li>
+<li>맨 위 경로로 돌아가 <b class="k">+ 컬렉션 시작</b> → 컬렉션 ID <b class="k">blocked</b> → 문서 ID에 복사한 ID 붙여넣기 → 필드 <b class="k">why</b> · string · <b class="k">차단</b> → 저장.<br><span class="mute">(두 번째부터는 blocked 컬렉션 안에서 <b class="k">+ 문서 추가</b>)</span></li>
+<li>그 사람이 올린 글도 지우려면 <b class="k">posts_adult</b>, <b class="k">posts_remnant</b>에서 같은 ID 문서를 눌러 <b>문서 삭제</b>.</li>
+<li>코드가 퍼졌다면 2단계의 code 값을 새로 바꿔요.</li>
+</ol>
+<p class="mute">차단을 풀려면 blocked에서 그 문서를 지우면 돼요. 차단된 사람에게는 "코드가 맞지 않아요"만 보여요.</p>
+</div>
+
+<h2 class="warn">잘 안 될 때</h2>
+<div class="step"><ul>
+<li><b>규칙 게시 때 빨간 오류</b> → 일부만 붙었어요. 전체 지우고 다시 복사·붙여넣기.</li>
+<li><b>"코드가 맞지 않아요"</b> → 1단계 게시를 했는지, 이름이 config / invite / code 그대로인지, 유형이 string인지 확인.</li>
+<li><b>나눔에 코드 칸이 안 보이고 예전 화면</b> → 앱을 껐다 켜기.</li>
+</ul><p class="mute">그래도 안 되면 화면을 캡처해서 보내 주세요.</p></div>
+</main>
+<script>
+document.getElementById('cp').onclick=async function(){const t=document.getElementById('rules').textContent;
+try{await navigator.clipboard.writeText(t);this.textContent='복사됐어요 ✓'}catch(e){const r=document.createRange();const p=document.getElementById('rules');p.parentNode.open=true;r.selectNodeContents(p);const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');this.textContent='복사됐어요 ✓ (안 됐으면 선택된 글을 직접 복사)'}};
+</script>
+</body></html>

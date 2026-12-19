@@ -31,5 +31,8 @@ out.mkdir()
 (out / 'index.html').write_text(html, encoding='utf-8')
 for f in (root / 'web').iterdir():
     shutil.copy(f, out / f.name)
+import html as _h
+sp = out / 'setup.html'
+sp.write_text(sp.read_text(encoding='utf-8').replace('__RULES__', _h.escape((root / 'firestore.rules').read_text(encoding='utf-8'))), encoding='utf-8')
 (out / '.nojekyll').write_text('')
 print('built', out)
