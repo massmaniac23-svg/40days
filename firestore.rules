@@ -1,0 +1,18 @@
+rules_version = '2';
+// 40일 웹 버전 보안 규칙
+// - 묵상 기록(data/users/<내 uid>/...)은 본인만 읽고 쓴다.
+// - 나눔·댓글·닉네임은 로그인한 사람만 읽고, 자기 문서(<내 uid>)만 쓴다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me(uid) { return request.auth != null && request.auth.uid == uid; }
+    function shared(col) { return col in ['posts_adult', 'posts_remnant', 'replies', 'replies_adult', 'replies_remnant', 'nicks']; }
+
+    match /data/users/{uid}/{docId} {
+      allow read, write: if me(uid);
+    }
+    match /{col}/{uid} {
+      allow read: if request.auth != null && shared(col);
+      allow write: if me(uid) && shared(col);
+    }
+  }
+}

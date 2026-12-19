@@ -634,7 +634,7 @@ function with_(){
   <p class="mute" style="margin-top:6px">기록은 모두 나만 봐요. 나누고 싶은 날만 오늘 탭에서 직접 올리고, 다른 사람의 나눔도 보고 싶을 때만 열어요.</p>
   ${nickBox()}
   <p class="note">나눔에는 실명이 아닌 닉네임만 보여요.</p>
-  <p class="note">${DB?'로그인됨 · 나눔이 서버에 연결돼 있어요.':'로그인 전이에요. claude.ai에 로그인하면 나눔이 연결돼요. 지금 보이는 나눔은 예시예요.'}</p>
+  <p class="note">${DB?'로그인됨 · 나눔이 서버에 연결돼 있어요.':(HOST==='web'?'로그인 전이에요. 안내 탭에서 Google 계정으로 로그인하면 나눔이 연결돼요. 지금 보이는 나눔은 예시예요.':'로그인 전이에요. claude.ai에 로그인하면 나눔이 연결돼요. 지금 보이는 나눔은 예시예요.')}</p>
   <h2>내가 올린 나눔</h2>
   ${mine.length?mine.map(x=>`<div class="pcard"><div class="mute">${esc(S.nick)} · ${dot(x.date)}</div><div class="serif" style="font-size:20px">${esc(x.w)}</div><p>${esc(x.s)}</p>${x.t?`<p class="desc">${esc(x.t)}</p>`:''}</div>`).join(''):'<p class="mute">아직 올린 나눔이 없어요.</p>'}
   <h2>함께 나누는 이야기 · ${VER[S.ver||'adult']}</h2>
@@ -681,7 +681,7 @@ function set_(){
   <button class="tog" data-opt="ink" aria-pressed="${!!S.ink}">잉크로 찍은 듯한 글씨</button>
   <button class="tog" data-opt="snd" aria-pressed="${!!S.snd}">쓸 때 타자 소리</button>
   <h2>사용 방법</h2><p><button class="btn ghost" id="guideagain">사용 방법 다시 보기</button></p>
-  <h2>내 계정</h2>${nickBox()}<p class="mute">${HOST==='artifact'?(DB?'Claude 계정으로 연결돼 있어요. 여러 기기에서 같은 기록이 이어져요.':CONN==='none'?'Claude 계정에 연결하지 못했어요. 지금은 이 기기에만 저장돼요. Claude 앱이나 claude.ai에 로그인한 상태로 열어 주세요.':'Claude 계정에 연결하는 중이에요…'):(DB?'로그인돼 있어요.':'이 기기에만 저장되고 있어요.')}</p><p style="margin-top:10px"><button class="btn ghost" id="suagain">계정 설정 다시 보기</button></p>
+  <h2>내 계정</h2>${nickBox()}<p class="mute">${HOST==='artifact'?(DB?'Claude 계정으로 연결돼 있어요. 여러 기기에서 같은 기록이 이어져요.':CONN==='none'?'Claude 계정에 연결하지 못했어요. 지금은 이 기기에만 저장돼요. Claude 앱이나 claude.ai에 로그인한 상태로 열어 주세요.':'Claude 계정에 연결하는 중이에요…'):(DB?'로그인돼 있어요. 여러 기기에서 같은 기록이 이어져요.':'이 기기에만 저장되고 있어요. 로그인하면 여러 기기에서 이어져요.')}</p>${HOST==='web'?(DB?'<p style="margin-top:10px"><button class="btn ghost" id="logout">로그아웃</button></p>':'<p style="margin-top:10px"><span class="logins"><button class="google" data-login="google">Google 계정으로 로그인</button></span></p>'):''}<p style="margin-top:10px"><button class="btn ghost" id="suagain">계정 설정 다시 보기</button></p>
   <h2>버전</h2><div class="chips">${Object.entries(VER).map(([k,v])=>`<button data-ver="${k}" aria-pressed="${(S.ver||'adult')===k}">${v}용</button>`).join('')}</div>
   <p class="note">버전을 바꿔도 기록은 그대로예요. 렘넌트(어린이)용은 3집중 문구가 바뀌고, 원문 용어에 뜻풀이가 붙고, 나눔 공간이 따로예요.</p>
   <h2>기록 보관 · 옮기기</h2><p class="mute">휴대폰을 바꾸거나 나중에 스토어 앱으로 옮길 때, 기록 파일을 불러오면 기록과 설정이 그대로 이어져요. 앱 없이 읽어 보려면 "읽기용으로 저장"을 눌러 주세요.</p>
@@ -827,7 +827,7 @@ function wipeLocal(r){
 }
 function wipeCancel(){if(WIPEBUSY)return;WIPING=false;try{localStorage.removeItem(WKEY())}catch(e){}for(const k of Object.keys(pushed))delete pushed[k];flush();pushPosts();pushReplies();claimNick();set_();note('bkmsg','지우기를 취소했어요. 이 기기의 기록을 계정에 다시 올렸어요.')}
 function needGuard(){return S.ver==='remnant'&&!(S.guard&&S.guard.at)}
-const COLLECT=[['로그인 정보','Claude 계정의 고유 번호 (Claude가 이 앱에 알려 주는 값)'],['나눔 이름','닉네임 (실명이 아니어도 돼요)'],['묵상 기록','한 단어, 한 문장, 아침·낮·밤 표시와 한 줄, 루틴 체크, 챌린지 날짜'],['나눔','나눔에 올리기로 고른 날의 글과 남긴 댓글']];
+const COLLECT=[['로그인 정보',HOST==='web'?'Google 로그인의 고유 번호 (Firebase가 이 앱에 알려 주는 값)':'Claude 계정의 고유 번호 (Claude가 이 앱에 알려 주는 값)'],['나눔 이름','닉네임 (실명이 아니어도 돼요)'],['묵상 기록','한 단어, 한 문장, 아침·낮·밤 표시와 한 줄, 루틴 체크, 챌린지 날짜'],['나눔','나눔에 올리기로 고른 날의 글과 남긴 댓글']];
 function guardOpen(next,no){
   guardNext=next;guardNo=no||null;const el=document.getElementById('guard');
   el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="gh"><p class="mute">렘넌트(어린이)용</p><h2 id="gh">보호자 확인</h2>
@@ -847,7 +847,7 @@ function privacyHTML(){return `<div class="policy">
   <p>40일은 개인의 묵상 기록을 위한 앱이에요. 기록은 기본적으로 나만 보고, 내가 고른 날만 나눔에 올라가요.</p>
   <h3>1. 저장하는 것</h3><ul>${COLLECT.map(([a,b])=>`<li>${a}: ${b}</li>`).join('')}</ul>
   <h3>2. 쓰는 곳</h3><ul><li>기록 저장과 다른 기기에서 이어 쓰기</li><li>내가 고른 날을 같은 버전(어른·렘넌트)의 나눔 공간에 보여 주기</li></ul><p>광고, 분석, 다른 곳에 넘기는 데 쓰지 않아요.</p>
-  <h3>3. 저장하는 곳</h3><p>Claude 아티팩트 저장 공간과 이 기기에 저장돼요. 이 앱은 비밀번호를 받지 않아요.</p>
+  <h3>3. 저장하는 곳</h3><p>${HOST==='web'?'Google Firebase(서울 지역) 저장 공간':'Claude 아티팩트 저장 공간'}과 이 기기에 저장돼요. 이 앱은 비밀번호를 받지 않아요.</p>
   <h3>4. 보관 기간과 지우기</h3><p>직접 지울 때까지 보관해요. 안내 탭의 '기록 모두 지우기'를 누르면 묵상 기록, 나눔 글, 댓글이 바로 지워져요.</p>
   <h3>5. 만 14세 미만(렘넌트)</h3><p>렘넌트가  나눔에 글을 올리려면 부모님(법정대리인)의 동의가 먼저 필요해요. 부모님은 언제든 동의를 거두고 기록을 지울 수 있어요.</p>
   <h3>6. 보는 사람</h3><p>나눔에 올린 글과 댓글은 같은 나눔 공간의 로그인한 사람에게 닉네임과 함께 보여요. 그 밖의 기록은 나만 봐요. 다만 이 앱을 만든 운영자는 관리 도구로 저장된 기록을 볼 수 있어요.</p>
@@ -1049,7 +1049,7 @@ function setupOpen(step){
       :(DB?`${row('계정','로그인됐어요','연결됨')}${row('클라우드','기록이 안전하게 저장되고 여러 기기에서 이어져요','자동 저장')}
           <p class="f" style="margin-top:14px">자동 백업할 곳</p><div class="chips" role="group" aria-label="백업">${Object.entries(CLOUDS).map(([k,v])=>`<button data-sucloud="${k}" aria-pressed="${(S.cloud||'gdrive')===k}">${v}</button>`).join('')}</div>
           <p class="note">고른 곳으로 하루 한 번 기록 파일을 백업해요. 백업 연결은 준비가 끝나는 대로 열려요.</p>`
-          :`${row('계정','아직 로그인하지 않았어요','연결 전',1)}<p class="note" style="margin-top:12px">카카오나 구글로 로그인하면 기록이 클라우드에 저장되고, 여러 기기에서 이어져요.</p><p><span class="logins"><button class="kakao" data-login="kakao">카카오 로그인</button><button class="google" data-login="google">Google 계정으로 로그인</button></span></p>
+          :`${row('계정','아직 로그인하지 않았어요','연결 전',1)}<p class="note" style="margin-top:12px">구글 계정으로 로그인하면 기록이 클라우드에 저장되고, 여러 기기에서 이어져요.</p><p><span class="logins"><button class="google" data-login="google">Google 계정으로 로그인</button></span></p>
           <p class="note">로그인하지 않으면 기록이 이 기기에만 저장돼요. 기기를 바꾸면 이어지지 않아요.</p>`);
     el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="suh"><p class="mute">시작하기 · 1/2</p><h2 id="suh">계정과 클라우드 연결</h2>
     ${acct}
@@ -1270,7 +1270,7 @@ function openDevice(){const d=anonData();
   if(!d){useStore(KEY);render();maybeSetup();return}
   const el=document.getElementById('devsheet');if(!el)return;const n=Object.keys(d.log||{}).length;
   el.innerHTML=`<div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="dvh"><p class="mute">계정에 연결되지 않았어요</p><h2 id="dvh">이 기기에 저장된 기록이 있어요</h2>
-  <p>이 기기에 묵상 기록이 ${n}일 저장돼 있어요. 직접 쓴 기록이면 열어 주세요. 다른 사람의 기록이면 열지 말고, Claude 계정에 로그인한 상태로 다시 열어 주세요.</p>
+  <p>이 기기에 묵상 기록이 ${n}일 저장돼 있어요. 직접 쓴 기록이면 열어 주세요. 다른 사람의 기록이면 열지 말고, ${HOST==='web'?'안내 탭에서 본인 Google 계정으로 로그인해 주세요':'Claude 계정에 로그인한 상태로 다시 열어 주세요'}.</p>
   <div class="btnrow"><button class="btn ghost" id="devno">내 기록이 아니에요</button><button class="btn" id="devyes">내 기록이에요, 열기</button></div></div>`;el.hidden=false}
 function devClose(){const el=document.getElementById('devsheet');if(el){el.hidden=true;el.innerHTML=''}}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
